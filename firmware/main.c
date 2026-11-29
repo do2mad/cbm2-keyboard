@@ -19,6 +19,11 @@
 // C= + F10 types firmware version and supply voltage, e.g. "cbm2 v0.3.1 akku 3.92v 80%"
 // (on the C64 screen, or on the computer via USB).
 //
+// Coupling (Pico 2 W): the keyboard only talks to ONE Pico64 (see ble_link.c). Hold C= + CTRL
+// while switching on: the coupled Pico64 is forgotten, the keyboard searches for one close by
+// (10..40 cm; the Pico LED flashes fast). When coupled it types e.g.
+// "gekoppelt 3f2a cbm2 v0.5.0 akku 3.92v 80%" on that C64.
+//
 // Everything runs in the BTstack run loop on core 0; between timers the CPU sleeps.
 // Power saving (battery): slower scanning when idle, Bluetooth search with low duty
 // cycle after a minute, LED only flashes. (v0.3.0 also ran at 64 MHz - the Pico did
@@ -51,8 +56,8 @@
 #include "battery.h"
 #include "wire.h"
 
-#define CBM2_VERSION "0.4.4"
-#define C64KB_VERSION "0.1.0"
+#define CBM2_VERSION "0.5.0"
+#define C64KB_VERSION "0.2.0"
 
 #if KB_C64
 // Same PCB and firmware, but an original C64 keyboard on J1 (see c64_scan.c).
@@ -219,6 +224,17 @@ static void tick_body(void) {
         if (macro_busy()) macro_tick(&s);
         else              c64_map(cbm_keys(), &s);
 #endif
+#if CBM2_BT
+        // newly coupled: type "gekoppelt <address> <version> <supply>" on that C64 (after 0.8 s)
+        static bool coupled_msg;
+        static absolute_time_t coupled_at;
+        if (ble_link_take_coupled()) { coupled_msg = true; coupled_at = make_timeout_time_ms(800); }
+        if (coupled_msg && time_reached(coupled_at) && ble_link_ready() && !macro_busy()) {
+            static char msg[96];             // macro_start() types at most 47 characters
+            snprintf(msg, sizeof(msg), "gekoppelt %s %s", ble_link_partner_short(), info_text());
+            if (macro_start(msg)) { coupled_msg = false; if (key_log) printf("macro: %s\n", msg); }
+        }
+#endif
         if (changed && key_log && !macro_busy()) log_keys(&s);
         if (memcmp(&s, &last_out, sizeof(s)) != 0) {
             last_out = s;
@@ -244,10 +260,27 @@ static uint32_t led_step(void) {
 #else
     gpio_put(LED_PIN, on);
 #endif
+    if (ble_link_pairing()) return on ? 60 : 140;          // coupling: fast flashing
     return on ? 60 : ((ble_link_ready() || wire_connected()) ? 4000 : 940);
 }
 
 #if CBM2_BT
+// C= + CTRL held while switching on: forget the coupled Pico64 (ble_link.c)
+static bool startup_pair_keys(void) {
+    kb_state_t s;
+    for (int i = 0; i < 20; i++) {              // a few scans for the debouncing
+#if KB_C64
+        c64_scan();
+        s = *c64_keys();
+#else
+        cbm_scan();
+        c64_map(cbm_keys(), &s);
+#endif
+        sleep_ms(2);
+    }
+    return kb_held(&s, C_CMDR) && kb_held(&s, C_CTRL);
+}
+
 static void on_tick(btstack_timer_source_t *ts) {
     tick_body();
     btstack_run_loop_set_timer(ts, TICK_MS);
@@ -267,13 +300,15 @@ int main(void) {
 #endif
     wire_init();
 
+    bool pair_new = startup_pair_keys();
+
     // Wireless chip and Bluetooth first: loading their firmware blocks for a while.
     // USB is switched on afterwards, right before the run loop serves it - otherwise
     // the computer tries to set us up while nobody answers and gives up (v0.1-v0.3.3).
     if (cyw43_arch_init()) return -1;
 
     usb_out_init();
-    ble_link_init();
+    ble_link_init(pair_new);
 
     tick.process = &on_tick;
     btstack_run_loop_set_timer(&tick, TICK_MS);

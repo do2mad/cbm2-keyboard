@@ -51,8 +51,19 @@ games like Frogger play just like with the original keyboard.
 
 ### Bluetooth (Pico 2 W only)
 
-Without the cable the Pico 2 W looks for a Pico64 (or BT-64 / Blue-64) by itself and connects without
-pairing. After a minute without success it scans more slowly to save power.
+Without the cable the Pico 2 W connects via Bluetooth to **its** Pico64 (or BT-64 / Blue-64) – no PIN,
+no app. After a minute without success it scans more slowly to save power.
+
+**Coupling (from 0.5.0):** the keyboard remembers **one** Pico64 and from then on only connects to
+that one – at any distance, even with several Pico64 in the room.
+
+1. **Hold C= + CTRL while switching on** (a new keyboard couples by itself on the first start).
+2. Hold the keyboard **10–40 cm from the C64** you want (closer with the case closed). The LED flashes
+   fast while searching. Only a Pico64 close by is taken, the strongest one wins.
+3. Coupled: the keyboard types e.g. `gekoppelt 3f2a cbm2 v0.5.0 akku 3.92v 80%` on the C64 – the last
+   digits of the Pico64's address, firmware and power supply.
+
+This prevents mix-ups but is no lock: the app or other devices can still connect to the Pico64.
 
 ### USB
 
@@ -78,6 +89,7 @@ R3 (for 650 mAh use 2.4 kΩ instead of 1.2 kΩ). Charging is done through the mo
 | LED | Meaning |
 |---|---|
 | short flash every second | looking for a connection |
+| fast flashing | coupling: hold the keyboard close to the C64 |
 | short flash every 4 seconds | connected (cable or Bluetooth) |
 
 ## Version and battery: C= + F10

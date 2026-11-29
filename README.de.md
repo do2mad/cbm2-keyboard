@@ -51,8 +51,21 @@ Ist das Kabel gesteckt, ist Bluetooth aus und der Strom kommt vom C64. Die Verz�
 
 ### Bluetooth (nur Pico 2 W)
 
-Ohne Kabel sucht der Pico 2 W selbst einen Pico64 (oder BT-64 / Blue-64) und verbindet sich ohne
-Kopplung. Nach einer Minute ohne Erfolg sucht er langsamer, um Strom zu sparen.
+Ohne Kabel verbindet sich der Pico 2 W per Bluetooth mit **seinem** Pico64 (oder BT-64 / Blue-64) –
+ohne PIN und ohne App. Nach einer Minute ohne Erfolg sucht er langsamer, um Strom zu sparen.
+
+**Koppeln (ab 0.5.0):** Die Tastatur merkt sich **einen** Pico64 und verbindet sich danach nur noch mit
+diesem – egal wie weit weg, auch wenn mehrere Pico64 im Raum sind.
+
+1. **C= + CTRL beim Einschalten halten** (eine neue Tastatur koppelt beim ersten Einschalten von selbst).
+2. Die Tastatur **10–40 cm an den gewünschten C64** halten (bei geschlossenem Gehäuse eher dichter).
+   Die LED blinkt schnell, solange gesucht wird. Es wird nur ein Pico64 in der Nähe genommen, der
+   stärkste gewinnt.
+3. Gekoppelt: Die Tastatur tippt auf dem C64 z. B. `gekoppelt 3f2a cbm2 v0.5.0 akku 3.92v 80%` –
+   die letzten Stellen der Adresse des Pico64, Firmware und Versorgung.
+
+Das schützt vor Verwechslungen, ist aber keine Sperre: Die App oder andere Geräte können sich weiter
+mit dem Pico64 verbinden.
 
 ### USB
 
@@ -79,6 +92,7 @@ Lademoduls.
 | LED | Bedeutung |
 |---|---|
 | kurzer Blitz jede Sekunde | sucht eine Verbindung |
+| schnelles Blinken | koppelt: Tastatur nah an den C64 halten |
 | kurzer Blitz alle 4 Sekunden | verbunden (Kabel oder Bluetooth) |
 
 ## Version und Akku abfragen: C= + F10

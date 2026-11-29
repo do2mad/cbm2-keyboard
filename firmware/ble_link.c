@@ -6,13 +6,25 @@
 // like the Blue-64 Keyboard app does:
 //   Pico64 (info caps bit 0): full matrix C64B0005  [flags, col0..col7]
 //   BT-64 / Blue-64:          one key      C64B0002  [flags, PA*8+PB]
-// No pairing. After a disconnect the search starts again.
+// After a disconnect the search starts again.
+//
+// Coupling ("gekoppelt", no Bluetooth pairing / encryption - only against mix-ups when several
+// Pico64 are in the room): the keyboard remembers ONE Pico64 by its address (flash, BTstack TLV)
+// and then only connects to that one - at any distance.
+//   - no Pico64 remembered yet, or C= + CTRL held while switching on (ble_link_init(true)) or
+//     ble_link_pair_new(): search by proximity. For PAIR_WINDOW_MS all adapters with the
+//     keyboard service are listed with their mean signal strength; the strongest one at or
+//     above PAIR_RSSI (about 10..40 cm, closer when the C64 is closed) is taken. Nothing that
+//     close: next window, the search goes on.
+//   - as soon as the coupled Pico64 is connected its address is stored, ble_link_take_coupled()
+//     reports it once (the firmware then types "gekoppelt ..." on the C64).
 
 #include "ble_link.h"
 
 #include <stdio.h>
 #include <string.h>
 #include "btstack.h"
+#include "btstack_tlv.h"
 #include "pico/time.h"
 
 #define FLAG_SHIFT   0x01
@@ -25,6 +37,12 @@ static const uint8_t uuid_service[16] = { 0xC6,0x4B,0x00,0x01, 0xB1,0xE6, 0x4A,0
 static const uint8_t uuid_key[16]     = { 0xC6,0x4B,0x00,0x02, 0xB1,0xE6, 0x4A,0x64, 0x9C,0x64, 0x6B,0x7E,0x3F,0x1A,0x2D,0x00 };
 static const uint8_t uuid_info[16]    = { 0xC6,0x4B,0x00,0x04, 0xB1,0xE6, 0x4A,0x64, 0x9C,0x64, 0x6B,0x7E,0x3F,0x1A,0x2D,0x00 };
 static const uint8_t uuid_matrix[16]  = { 0xC6,0x4B,0x00,0x05, 0xB1,0xE6, 0x4A,0x64, 0x9C,0x64, 0x6B,0x7E,0x3F,0x1A,0x2D,0x00 };
+
+#define PAIR_WINDOW_MS 2000
+#define PAIR_RSSI      (-50)          // dBm, mean over the window
+#define PAIR_MIN_SEEN  3              // reports needed in a window
+#define PAIR_MAX       8              // adapters listed per window
+#define TLV_PARTNER    0x50363450u    // 'P64P': address (6) + address type (1)
 
 typedef enum { L_OFF, L_SCAN, L_CONNECT, L_SERVICE, L_CHARS, L_INFO, L_READY } link_state_t;
 
@@ -48,6 +66,47 @@ static absolute_time_t connect_deadline;
 static absolute_time_t scan_slow_at;
 static bool scan_slow;
 
+// coupling
+static bool have_partner, pairing, coupled_news;
+static bd_addr_t partner;
+static bd_addr_type_t partner_type;
+typedef struct { bd_addr_t addr; bd_addr_type_t type; int32_t sum; uint16_t n; char name[24]; } cand_t;
+static cand_t cand[PAIR_MAX];
+static int n_cand;
+static absolute_time_t window_end;
+
+static void load_partner(void) {
+    const btstack_tlv_t *tlv; void *ctx;
+    btstack_tlv_get_instance(&tlv, &ctx);
+    uint8_t buf[7];
+    have_partner = tlv && tlv->get_tag(ctx, TLV_PARTNER, buf, sizeof(buf)) == (int)sizeof(buf);
+    if (have_partner) {
+        memcpy(partner, buf, 6);
+        partner_type = (bd_addr_type_t)buf[6];
+    }
+}
+
+static void store_partner(void) {
+    const btstack_tlv_t *tlv; void *ctx;
+    btstack_tlv_get_instance(&tlv, &ctx);
+    uint8_t buf[7];
+    memcpy(buf, partner, 6);
+    buf[6] = (uint8_t)partner_type;
+    if (tlv) tlv->store_tag(ctx, TLV_PARTNER, buf, sizeof(buf));
+}
+
+static void forget_partner(void) {
+    const btstack_tlv_t *tlv; void *ctx;
+    btstack_tlv_get_instance(&tlv, &ctx);
+    if (tlv) tlv->delete_tag(ctx, TLV_PARTNER);
+    have_partner = false;
+}
+
+static void new_window(void) {
+    n_cand = 0;
+    window_end = make_timeout_time_ms(PAIR_WINDOW_MS);
+}
+
 static void start_scan(void) {
     con = HCI_CON_HANDLE_INVALID;
     if (!enabled || !hci_up) { state = L_OFF; return; }
@@ -59,8 +118,14 @@ static void start_scan(void) {
     h_key = h_info = h_matrix = 0;
     caps = 0;
     gap_set_scan_parameters(1, 0x30, 0x30);     // active scan (for the name), 30 ms of 30 ms
+    gap_set_scan_duplicate_filter(!pairing);    // coupling: every advertisement counts (signal strength)
     gap_start_scan();
-    printf("searching for Pico64 / BT-64 ...\n");
+    if (pairing) {
+        new_window();
+        printf("coupling: searching for a Pico64 close by (10..40 cm) ...\n");
+    } else if (have_partner) {
+        printf("searching for the coupled Pico64 (%s) ...\n", bd_addr_to_str(partner));
+    }
 }
 
 static void get_name(const uint8_t *adv, uint8_t len) {
@@ -73,6 +138,23 @@ static void get_name(const uint8_t *adv, uint8_t len) {
         if (n >= sizeof(peer_name)) n = sizeof(peer_name) - 1;
         memcpy(peer_name, ad_iterator_get_data(&ctx), n);
         peer_name[n] = 0;
+    }
+}
+
+static void on_ready(void) {
+    state = L_READY;
+    bool matrix = h_matrix && (caps & 1);
+    printf("connected to %s (%s) - %s\n", peer_name[0] ? peer_name : "?", bd_addr_to_str(peer),
+           matrix ? "full matrix" : "single key (BT-64 protocol)");
+    dirty = true;                               // send the current state
+    if (pairing) {
+        memcpy(partner, peer, 6);
+        partner_type = peer_type;
+        have_partner = true;
+        pairing = false;
+        store_partner();
+        coupled_news = true;
+        printf("coupled with %s - from now on only this one\n", bd_addr_to_str(partner));
     }
 }
 
@@ -103,7 +185,7 @@ static void gatt_handler(uint8_t type, uint16_t channel, uint8_t *packet, uint16
                 state = L_INFO;
                 gatt_client_read_value_of_characteristic_using_value_handle(gatt_handler, con, h_info);
             } else {
-                state = L_READY;
+                on_ready();
             }
         }
         break;
@@ -113,13 +195,7 @@ static void gatt_handler(uint8_t type, uint16_t channel, uint8_t *packet, uint16
             const uint8_t *v = gatt_event_characteristic_value_query_result_get_value(packet);
             if (n >= 3) caps = v[2];
         } else if (ev == GATT_EVENT_QUERY_COMPLETE) {
-            state = L_READY;
-        }
-        if (state == L_READY) {
-            bool matrix = h_matrix && (caps & 1);
-            printf("connected to %s (%s) - %s\n", peer_name[0] ? peer_name : "?", bd_addr_to_str(peer),
-                   matrix ? "full matrix" : "single key (BT-64 protocol)");
-            dirty = true;                       // send the current state
+            on_ready();
         }
         break;
     default:
@@ -141,8 +217,29 @@ static void hci_handler(uint8_t type, uint16_t channel, uint8_t *packet, uint16_
         const uint8_t *adv = gap_event_advertising_report_get_data(packet);
         uint8_t len = gap_event_advertising_report_get_data_length(packet);
         if (!ad_data_contains_uuid128(len, adv, uuid_service)) break;
-        gap_event_advertising_report_get_address(packet, peer);
-        peer_type = (bd_addr_type_t)gap_event_advertising_report_get_address_type(packet);
+        bd_addr_t addr;
+        gap_event_advertising_report_get_address(packet, addr);
+        bd_addr_type_t type = (bd_addr_type_t)gap_event_advertising_report_get_address_type(packet);
+        if (pairing) {                          // collect: strongest close-by adapter wins (ble_link_tick)
+            int8_t rssi = (int8_t)gap_event_advertising_report_get_rssi(packet);
+            int i;
+            for (i = 0; i < n_cand; i++) if (bd_addr_cmp(cand[i].addr, addr) == 0) break;
+            if (i == n_cand) {
+                if (n_cand == PAIR_MAX) break;
+                memset(&cand[i], 0, sizeof(cand[i]));
+                memcpy(cand[i].addr, addr, 6);
+                cand[i].type = type;
+                get_name(adv, len);
+                snprintf(cand[i].name, sizeof(cand[i].name), "%s", peer_name);
+                n_cand++;
+            }
+            cand[i].sum += rssi;
+            cand[i].n++;
+            break;
+        }
+        if (have_partner && bd_addr_cmp(addr, partner) != 0) break;   // not ours
+        memcpy(peer, addr, 6);
+        peer_type = type;
         get_name(adv, len);
         state = L_CONNECT;
         connect_deadline = make_timeout_time_ms(5000);
@@ -173,7 +270,13 @@ static void hci_handler(uint8_t type, uint16_t channel, uint8_t *packet, uint16_
     }
 }
 
-void ble_link_init(void) {
+void ble_link_init(bool pair_new) {
+    load_partner();
+    if (pair_new && have_partner) {
+        forget_partner();
+        printf("C= + CTRL held: coupled Pico64 forgotten\n");
+    }
+    pairing = !have_partner;
     l2cap_init();
     sm_init();
     sm_set_io_capabilities(IO_CAPABILITY_NO_INPUT_NO_OUTPUT);
@@ -187,6 +290,20 @@ void ble_link_init(void) {
 
 bool ble_link_ready(void) { return state == L_READY; }
 bool ble_link_scanning(void) { return state == L_SCAN; }
+bool ble_link_pairing(void) { return pairing && enabled; }
+
+bool ble_link_take_coupled(void) {
+    bool n = coupled_news;
+    coupled_news = false;
+    return n;
+}
+
+const char *ble_link_partner_short(void) {
+    static char buf[8];
+    if (!have_partner) return "";
+    snprintf(buf, sizeof(buf), "%02x%02x", partner[4], partner[5]);
+    return buf;
+}
 
 void ble_link_send(const kb_state_t *s) {
     if (memcmp(s, &want, sizeof(want)) == 0) return;
@@ -217,8 +334,29 @@ static bool write_key(void) {
     return gatt_client_write_value_of_characteristic_without_response(con, h_key, sizeof(buf), buf) == ERROR_CODE_SUCCESS;
 }
 
+static void pair_choose(void) {
+    int best = -1;
+    int32_t best_mean = -128;
+    for (int i = 0; i < n_cand; i++) {
+        int32_t mean = cand[i].sum / (int32_t)cand[i].n;
+        printf("  %s %-12s %4ld dBm (%u x)\n", bd_addr_to_str(cand[i].addr), cand[i].name[0] ? cand[i].name : "?",
+               (long)mean, cand[i].n);
+        if (cand[i].n >= PAIR_MIN_SEEN && mean >= PAIR_RSSI && mean > best_mean) { best = i; best_mean = mean; }
+    }
+    if (best < 0) { new_window(); return; }     // nothing close enough: keep searching
+    memcpy(peer, cand[best].addr, 6);
+    peer_type = cand[best].type;
+    snprintf(peer_name, sizeof(peer_name), "%s", cand[best].name);
+    state = L_CONNECT;
+    connect_deadline = make_timeout_time_ms(5000);
+    gap_stop_scan();
+    printf("coupling: %s (%ld dBm), connecting\n", bd_addr_to_str(peer), (long)best_mean);
+    gap_connect(peer, peer_type);
+}
+
 void ble_link_tick(void) {
-    if (state == L_SCAN && !scan_slow && time_reached(scan_slow_at)) {
+    if (state == L_SCAN && pairing && time_reached(window_end)) { pair_choose(); return; }
+    if (state == L_SCAN && !pairing && !scan_slow && time_reached(scan_slow_at)) {
         // nothing found for a minute: keep searching, but only 10 % of the time (battery)
         scan_slow = true;
         gap_stop_scan();
@@ -241,6 +379,8 @@ void ble_link_status(void) {
     static const char *const names[] = { "off", "searching", "connecting", "services", "characteristics", "info", "connected" };
     printf("Bluetooth: %s", (!enabled && state == L_OFF) ? "off (cable to the Pico64)" : names[state]);
     if (state >= L_CONNECT) printf(" - %s (%s)", peer_name[0] ? peer_name : "?", bd_addr_to_str(peer));
+    if (pairing) printf(", coupling (hold close to the C64)");
+    else if (have_partner) printf(", coupled with %s", bd_addr_to_str(partner));
     if (state == L_READY) printf(", %s", (h_matrix && (caps & 1)) ? "full matrix" : "single key");
     printf("\n");
 }
@@ -257,6 +397,17 @@ void ble_link_enable(bool on) {
     if (state == L_SCAN)         { gap_stop_scan(); state = L_OFF; }
     else if (state == L_CONNECT) { gap_connect_cancel(); state = L_OFF; }
     else if (con != HCI_CON_HANDLE_INVALID) gap_disconnect(con);   // -> L_OFF when done
+}
+
+void ble_link_pair_new(void) {
+    forget_partner();
+    pairing = true;
+    printf("coupling: forgotten, searching close by\n");
+    if (!enabled) return;                       // cable: starts when unplugged
+    if (con != HCI_CON_HANDLE_INVALID) gap_disconnect(con);   // DISCONNECTION_COMPLETE starts the scan
+    else if (state == L_CONNECT) { gap_connect_cancel(); start_scan(); }
+    else if (state == L_SCAN) { gap_stop_scan(); start_scan(); }
+    else if (hci_up) start_scan();
 }
 
 void ble_link_reconnect(void) {

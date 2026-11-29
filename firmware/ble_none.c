@@ -3,7 +3,11 @@
 #include <stdio.h>
 #include "ble_link.h"
 
-void ble_link_init(void) {}
+void ble_link_init(bool pair_new) { (void)pair_new; }
+bool ble_link_pairing(void) { return false; }
+bool ble_link_take_coupled(void) { return false; }
+const char *ble_link_partner_short(void) { return ""; }
+void ble_link_pair_new(void) {}
 bool ble_link_ready(void) { return false; }
 bool ble_link_scanning(void) { return false; }
 void ble_link_send(const kb_state_t *s) { (void)s; }
