@@ -143,7 +143,7 @@ wireless keyboard for a Pico64 in another C64, by cable or Bluetooth, or into a 
 - **Same as the CBM2 Keyboard:** cable or Bluetooth to the Pico64, USB keyboard, battery, power saving, LED.
 - **USB output** chosen with **RESTORE + F1 / F3 / F5 / F7 / F8** (MiSTer, PC German, PC US,
   Mac German, Mac US), RESTORE alone = F11 on the MiSTer.
-- **CTRL + C= + F1** types version and power supply, e.g. `c64kb v0.2.1 akku 3.92v 80%`. – the cursor then
+- **CTRL + C= + F1** types version and power supply, e.g. `c64kb v0.2.1 akku 3.92v 80%` – the cursor then
   stands at the start of the next line (from 0.2.1).
 - Keys are passed on 1:1 – like on a real C64, letters do not repeat by themselves;
   `POKE 650,128` turns on repeat for all keys.
