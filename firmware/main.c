@@ -56,8 +56,8 @@
 #include "battery.h"
 #include "wire.h"
 
-#define CBM2_VERSION "0.5.0"
-#define C64KB_VERSION "0.2.0"
+#define CBM2_VERSION "0.5.1-test1"
+#define C64KB_VERSION "0.2.1-test1"
 
 #if KB_C64
 // Same PCB and firmware, but an original C64 keyboard on J1 (see c64_scan.c).
@@ -116,7 +116,7 @@ static void log_keys(const kb_state_t *s) {
 // typed with C= + F10, e.g. "cbm2 v0.3.1 akku 3.92v 80%"
 static const char *info_text(void) {
     static char buf[48];
-    snprintf(buf, sizeof(buf), INFO_PREFIX FW_VERSION " %s", battery_text(wire_connected()));
+    snprintf(buf, sizeof(buf), INFO_PREFIX FW_VERSION " %s\n", battery_text(wire_connected()));   // \n: SHIFT + RETURN
     return buf;
 }
 

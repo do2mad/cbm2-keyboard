@@ -20,7 +20,7 @@ static const uint8_t letters[26] = {
 static const uint8_t digits[10] = { C_0, C_1, C_2, C_3, C_4, C_5, C_6, C_7, C_8, C_9 };
 
 static const struct { char c; uint8_t code; bool shift; } symbols[] = {
-    {' ', C_SPACE, false}, {'\r', C_RETURN, false}, {'"', C_2, true}, {'*', C_STAR, false},
+    {' ', C_SPACE, false}, {'\r', C_RETURN, false}, {'\n', C_RETURN, true},   // \n = SHIFT + RETURN: next line, not executed {'"', C_2, true}, {'*', C_STAR, false},
     {',', C_COMMA, false}, {'.', C_PERIOD, false}, {':', C_COLON, false}, {';', C_SEMI, false},
     {'/', C_SLASH, false}, {'=', C_EQUAL, false}, {'+', C_PLUS, false}, {'-', C_MINUS, false},
     {'@', C_AT, false}, {'!', C_1, true}, {'$', C_4, true}, {'%', C_5, true}, {'(', C_8, true}, {')', C_9, true},
