@@ -56,8 +56,8 @@
 #include "battery.h"
 #include "wire.h"
 
-#define CBM2_VERSION "0.5.1-test1"
-#define C64KB_VERSION "0.2.1-test1"
+#define CBM2_VERSION "0.5.1-test2"
+#define C64KB_VERSION "0.2.1-test2"
 
 #if KB_C64
 // Same PCB and firmware, but an original C64 keyboard on J1 (see c64_scan.c).
@@ -115,7 +115,7 @@ static void log_keys(const kb_state_t *s) {
 
 // typed with C= + F10, e.g. "cbm2 v0.3.1 akku 3.92v 80%"
 static const char *info_text(void) {
-    static char buf[48];
+    static char buf[56];
     snprintf(buf, sizeof(buf), INFO_PREFIX FW_VERSION " %s\n", battery_text(wire_connected()));   // \n: SHIFT + RETURN
     return buf;
 }
@@ -230,7 +230,7 @@ static void tick_body(void) {
         static absolute_time_t coupled_at;
         if (ble_link_take_coupled()) { coupled_msg = true; coupled_at = make_timeout_time_ms(800); }
         if (coupled_msg && time_reached(coupled_at) && ble_link_ready() && !macro_busy()) {
-            static char msg[96];             // macro_start() types at most 47 characters
+            static char msg[96];             // macro_start() types at most 63 characters
             snprintf(msg, sizeof(msg), "gekoppelt %s %s", ble_link_partner_short(), info_text());
             if (macro_start(msg)) { coupled_msg = false; if (key_log) printf("macro: %s\n", msg); }
         }

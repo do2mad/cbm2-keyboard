@@ -26,7 +26,7 @@ static const struct { char c; uint8_t code; bool shift; } symbols[] = {
     {'@', C_AT, false}, {'!', C_1, true}, {'$', C_4, true}, {'%', C_5, true}, {'(', C_8, true}, {')', C_9, true},
 };
 
-static char text_buf[48];
+static char text_buf[64];       // up to 63 characters (the "gekoppelt ..." message with a long test version)
 static const char *text;
 static size_t pos;
 static bool pressed;
