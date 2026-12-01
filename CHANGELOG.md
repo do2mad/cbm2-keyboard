@@ -2,6 +2,16 @@
 
 CBM2 Keyboard. Neueste Version zuerst.
 
+## v0.6.1 – 2026-12-02
+
+### Deutsch
+
+- CBM2 0.5.1, C64 Keyboard 0.2.1: Die Meldungen auf dem C64 (Info-Taste bzw. CTRL + C= + F1 und „gekoppelt …“) enden mit SHIFT + RETURN – der Cursor steht danach am Anfang der nächsten Zeile, ohne SYNTAX ERROR. Textpuffer auf 63 Zeichen vergrößert.
+
+### English
+
+- CBM2 0.5.1, C64 Keyboard 0.2.1: the messages on the C64 (info key or CTRL + C= + F1 and "gekoppelt …") end with SHIFT + RETURN – the cursor then stands at the start of the next line, no SYNTAX ERROR. Text buffer enlarged to 63 characters.
+
 ## v0.6.0 – 2026-11-28
 
 ### Deutsch

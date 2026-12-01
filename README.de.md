@@ -145,7 +145,8 @@ USB-Tastatur.
 - **Wie beim CBM2 Keyboard:** Kabel oder Bluetooth zum Pico64, USB-Tastatur, Akku, Stromsparen, LED.
 - **USB-Ausgabe** wählen mit **RESTORE + F1 / F3 / F5 / F7 / F8** (MiSTer, PC deutsch, PC US,
   Mac deutsch, Mac US), RESTORE allein = F11 beim MiSTer.
-- **CTRL + C= + F1** tippt Version und Versorgung, z. B. `c64kb v0.1.0 akku 3.92v 80%`.
+- **CTRL + C= + F1** tippt Version und Versorgung, z. B. `c64kb v0.2.1 akku 3.92v 80%` – der Cursor
+  steht danach am Anfang der nächsten Zeile (ab 0.2.1).
 - Tasten kommen 1:1 an – Buchstaben wiederholen sich wie beim echten C64 nicht von selbst;
   `POKE 650,128` schaltet die Wiederholung für alle Tasten ein.
 - Pin 4 des C64-Steckers (+5 V) bleibt unbenutzt. Beleuchtete Ersatztastaturen, die dort 5 V für
