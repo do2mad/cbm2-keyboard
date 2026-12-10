@@ -1,7 +1,7 @@
 // CBM2 Keyboard / C64 Keyboard – macros on the function keys (CTRL + F1..F8), recorded on the keyboard
 // Copyright (c) 2026 Martin Oswald (1MHz.de) - SPDX-License-Identifier: MIT
 //
-// 8 slots: CTRL + F1 / F3 / F5 / F7 = slot 1..4, CTRL + SHIFT + F1 / F3 / F5 / F7 (F2 / F4 / F6 / F8)
+// 8 slots (CBM-II keyboard 10, with F9 / F10): CTRL + F1 / F3 / F5 / F7 = slot 1..4, CTRL + SHIFT + F1 / F3 / F5 / F7 (F2 / F4 / F6 / F8)
 // = slot 5..8; on a CBM-II keyboard F2 / F4 / F6 / F8 are keys of their own. From C64 Keyboard Pico. A slot holds up to FTEXT_MAX key presses - keys, not characters, so RETURN,
 // cursor keys, colours (CTRL / C= + digit), graphic characters and SHIFT + C= work as well.
 //
@@ -10,7 +10,7 @@
 // C=). A modifier alone is stored only while another one is held (SHIFT + C= switches the character
 // set). CTRL + any F-key ends the recording. Played back like macro.c: every key 70 ms pressed, 50 ms released.
 //
-// Stored in two flash sectors of their own: Pico 2 W right below the Bluetooth flash bank, RP2040 right
+// Stored in two (CBM-II: three) flash sectors of their own: Pico 2 W right below the Bluetooth flash bank, RP2040 right
 // below the sector of the USB output mode (usb_out.c). A firmware update (UF2) does not touch them.
 
 #include "ftext.h"
@@ -27,7 +27,11 @@
 #include "pico/btstack_flash_bank.h"
 #endif
 
+#if KB_C64
 #define FTEXT_SIZE   (2 * FLASH_SECTOR_SIZE)
+#else
+#define FTEXT_SIZE   (3 * FLASH_SECTOR_SIZE)      // 10 slots
+#endif
 #if CBM2_BT
 #define FTEXT_OFFSET (PICO_FLASH_BANK_STORAGE_OFFSET - FTEXT_SIZE)
 #else
@@ -78,7 +82,7 @@ void ftext_init(void) {
 uint16_t ftext_len(int slot) { return (slot >= 0 && slot < FTEXT_SLOTS) ? st.s.len[slot] : 0; }
 
 const char *ftext_slot_name(int slot) {
-    static const char *const n[FTEXT_SLOTS] = { "F1", "F3", "F5", "F7", "F2", "F4", "F6", "F8" };
+    static const char *const n[10] = { "F1", "F3", "F5", "F7", "F2", "F4", "F6", "F8", "F9", "F10" };
     return (slot >= 0 && slot < FTEXT_SLOTS) ? n[slot] : "?";
 }
 
@@ -170,6 +174,13 @@ static int  combo_slot = -1;             // CTRL + F-key going on (until the F-k
 static bool combo_done;                  // recording started / ended with it: no playing on release
 static absolute_time_t combo_since;
 
+static uint8_t extra, extra_prev;        // F9 / F10 of the CBM-II keyboard
+void ftext_set_extra(uint8_t f9_f10) { extra_prev = extra; extra = f9_f10; }
+
+static bool slot_held(const kb_state_t *s, int slot) {
+    return slot < 8 ? kb_held(s, fkeys[slot & 3]) : (extra & (1u << (slot - 8))) != 0;
+}
+
 bool ftext_fkeys_masked(const kb_state_t *s) {
     return (kb_held(s, C_CTRL) && !kb_held(s, C_CMDR)) || combo_slot >= 0;
 }
@@ -178,7 +189,7 @@ ft_event_t ftext_combo(const kb_state_t *now, const kb_state_t *before, int *slo
     bool ctrl = kb_held(now, C_CTRL) && !kb_held(now, C_CMDR);
     if (combo_slot >= 0) {
         *slot = combo_slot;
-        if (kb_held(now, fkeys[combo_slot & 3])) {                 // still held
+        if (slot_held(now, combo_slot)) {                 // still held
             if (!combo_done && absolute_time_diff_us(combo_since, get_absolute_time()) >= FTEXT_HOLD_MS * 1000ll) {
                 combo_done = true;
                 return FT_RECORD;
@@ -190,9 +201,10 @@ ft_event_t ftext_combo(const kb_state_t *now, const kb_state_t *before, int *slo
     }
     if (!ctrl) return FT_NONE;
     bool shift = kb_held(now, C_LSHIFT) || kb_held(now, C_RSHIFT);
-    for (int i = 0; i < 4; i++)
-        if (kb_held(now, fkeys[i]) && !kb_held(before, fkeys[i])) {
-            combo_slot = *slot = i + (shift ? 4 : 0);
+    for (int i = 0; i < 4 + FTEXT_SLOTS - 8; i++)
+        if (i < 4 ? kb_held(now, fkeys[i]) && !kb_held(before, fkeys[i])
+                  : (extra & ~extra_prev & (1u << (i - 4))) != 0) {
+            combo_slot = *slot = i < 4 ? i + (shift ? 4 : 0) : i + 4;
             combo_since = get_absolute_time();
             combo_done = rec_slot >= 0;
             return combo_done ? FT_STOP : FT_NONE;

@@ -18,7 +18,8 @@
 //
 // Macros (ftext.c): CTRL + F1..F8 short = play, held 2 s = record. After releasing the keys a hint is
 // typed, then the recording starts; CTRL + any F-key ends it. Stored in this keyboard, so they work at
-// every C64 and at a computer on USB. CTRL + F-key does not go out (a Pico64 has macros of its own).
+// every C64 and at a computer on USB. CBM-II keyboard: F9 and F10 too, they also play without CTRL.
+// CTRL + F-key does not go out (a Pico64 has macros of its own).
 //
 // C= + F10 types firmware version and supply voltage, e.g. "cbm2 v0.3.1 akku 3.92v 80%"
 // (on the C64 screen, or on the computer via USB).
@@ -61,8 +62,8 @@
 #include "battery.h"
 #include "wire.h"
 
-#define CBM2_VERSION "0.5.2-test1"
-#define C64KB_VERSION "0.2.2-test1"
+#define CBM2_VERSION "0.5.2-test2"
+#define C64KB_VERSION "0.2.2-test2"
 
 #if KB_C64
 // Same PCB and firmware, but an original C64 keyboard on J1 (see c64_scan.c).
@@ -149,7 +150,7 @@ static void say(const char *t) {
 
 static const char *slot_lower(int slot) {               // "f1": the macro types capitals with SHIFT
     static char b[4];
-    snprintf(b, sizeof(b), "f%c", ftext_slot_name(slot)[1]);
+    snprintf(b, sizeof(b), "f%s", ftext_slot_name(slot) + 1);
     return b;
 }
 
@@ -166,6 +167,12 @@ static void makro_tick(kb_state_t *s) {
     static kb_state_t kprev, rec_prev;
     int slot = -1;
     char t[40];
+    uint8_t f910 = 0;
+#if !KB_C64
+    static uint8_t f910_prev;
+    f910 = (uint8_t)((cbm_is_held(CBM_KEY(0, 8)) ? 1 : 0) | (cbm_is_held(CBM_KEY(0, 9)) ? 2 : 0));
+#endif
+    ftext_set_extra(f910);
     ft_event_t ev = ftext_combo(s, &kprev, &slot);
     kprev = *s;
     bool busy = macro_busy() || ftext_busy() || say_pending || rec_arm >= 0;
@@ -185,11 +192,18 @@ static void makro_tick(kb_state_t *s) {
             say(t);
         }
     }
+#if !KB_C64
+    // F9 / F10 alone have no meaning on the C64: they play their macro as well (C= + F10: info)
+    uint8_t fresh = f910 & (uint8_t)~f910_prev;
+    f910_prev = f910;
+    if (fresh && !busy && ftext_recording() < 0 && !kb_held(s, C_CTRL) && !kb_held(s, C_CMDR))
+        ftext_play((fresh & 1) ? 8 : 9);
+#endif
     // hint / message: once all keys are released (except SHIFT, it may be locked)
     kb_state_t k = *s;
     k.cols[KB_LSHIFT_COL] &= (uint8_t)~(1u << KB_LSHIFT_ROW);
     k.cols[KB_RSHIFT_COL] &= (uint8_t)~(1u << KB_RSHIFT_ROW);
-    if (kb_empty(&k) && !macro_busy() && !ftext_busy()) {
+    if (kb_empty(&k) && !f910 && !macro_busy() && !ftext_busy()) {
         if (say_pending) {
             if (macro_start(say_buf)) say_pending = false;
         } else if (rec_arm >= 0) {
@@ -203,30 +217,32 @@ static void makro_tick(kb_state_t *s) {
         s->cols[0] &= (uint8_t)~((1u << C_F1) | (1u << C_F3) | (1u << C_F5) | (1u << C_F7));   // all in PA column 0
     if (macro_busy())      macro_tick(s);
     else if (ftext_busy()) ftext_tick(s);
-    if (ftext_recording() >= 0) {                        // what goes out is recorded (F9 / F10 / 00 as well)
+    if (ftext_recording() >= 0) {                        // what goes out is recorded (keypad 00 as well)
         ftext_record_keys(s, &rec_prev);
         rec_prev = *s;
     }
 }
 
-// F-key number 1..8 -> slot (slot 0..3 = F1 / F3 / F5 / F7, 4..7 = F2 / F4 / F6 / F8)
+// F-key number 1..8 (CBM-II: 1..10) -> slot
 static int fkey_slot(int f) {
-    if (f < 1 || f > 8) return -1;
+    if (f < 1 || f > FTEXT_SLOTS) return -1;
+    if (f > 8) return f - 1;
     return (f & 1) ? (f - 1) / 2 : 4 + f / 2 - 1;
 }
 
 static void ftext_command(const char *a) {
     if (!*a) {
-        for (int f = 1; f <= 8; f++) ftext_print(fkey_slot(f));
-        printf("!m<1..8> <text> sets CTRL + F<n> (| = RETURN, lower case = without SHIFT), !m<n>- empties it,\n"
+        for (int f = 1; f <= FTEXT_SLOTS; f++) ftext_print(fkey_slot(f));
+        printf("!m<n> <text> sets CTRL + F<n> (| = RETURN, lower case = without SHIFT), !m<n>- empties it,\n"
                "!mr<n> records on the keyboard (end: CTRL + F-key), !mp<n> plays it\n");
         return;
     }
     char op = 0;
     if (*a == 'r' || *a == 'R' || *a == 'p' || *a == 'P') op = (char)tolower((unsigned char)*a++);
-    int slot = fkey_slot(*a - '0');
-    if (slot < 0) { printf("F-key 1..8, e.g. !m1 or !mr3\n"); return; }
-    a++;
+    int f = 0;
+    while (isdigit((unsigned char)*a) && f < 100) f = f * 10 + (*a++ - '0');
+    int slot = fkey_slot(f);
+    if (slot < 0) { printf("F-key 1..%d, e.g. !m1 or !mr3\n", FTEXT_SLOTS); return; }
     bool busy = macro_busy() || ftext_busy() || say_pending || rec_arm >= 0 || ftext_recording() >= 0;
     if (op && busy) printf("busy\n");
     else if (op == 'r') record_arm(slot);

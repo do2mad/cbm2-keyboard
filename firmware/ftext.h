@@ -7,12 +7,16 @@
 #include <stdint.h>
 #include "kb.h"
 
-#define FTEXT_SLOTS 8
+#if KB_C64
+#define FTEXT_SLOTS 8            // F1..F8
+#else
+#define FTEXT_SLOTS 10           // CBM-II keyboard: F1..F10
+#endif
 #define FTEXT_MAX   500          // key presses per slot
 
 void ftext_init(void);                              // reads the flash sector
-uint16_t ftext_len(int slot);                       // slot 0..7 = CTRL + F1..F8
-const char *ftext_slot_name(int slot);              // "F1".."F8"
+uint16_t ftext_len(int slot);                       // slot 0..3 = F1 / F3 / F5 / F7, 4..7 = F2 / F4 / F6 / F8, 8 / 9 = F9 / F10
+const char *ftext_slot_name(int slot);              // "F1".."F10"
 
 /** Recording: from now on every key press is stored (the keys still go to the C64). */
 void ftext_record_start(int slot);
@@ -27,6 +31,8 @@ int  ftext_record_stop(void);
 /** CTRL + F-key (no C=), called every scan: short press (on release) = play, held FTEXT_HOLD_MS =
  *  record into this key; while recording a new CTRL + F-key ends the recording. *slot = the key. */
 #define FTEXT_HOLD_MS 2000
+/** F9 (bit 0) and F10 (bit 1) of the CBM-II keyboard: no C64 keys, set before every ftext_combo. */
+void ftext_set_extra(uint8_t f9_f10);
 typedef enum { FT_NONE, FT_PLAY, FT_RECORD, FT_STOP } ft_event_t;
 ft_event_t ftext_combo(const kb_state_t *now, const kb_state_t *before, int *slot);
 /** True while CTRL (without C=) is held or a CTRL + F-key is going on: the F-keys do not go out. */

@@ -7,7 +7,7 @@
 // unchanged (colours, RVS ON/OFF).
 //
 //   F1..F8          F1..F8 (F2 = SHIFT+F1 ...)
-//   F9 / F10        macros  LOAD"*",8,1 RETURN  /  RUN RETURN   (macro.c)
+//   F9 / F10        macros recorded on the keyboard, also with CTRL like F1..F8 (ftext.c, main.c)
 //   cursor keys     CRSR (up / left with SHIFT)
 //   CLR/HOME        CLR/HOME            INS/DEL    INST/DEL
 //   OFF/RVS         CTRL+9 (RVS ON), with SHIFT CTRL+0 (RVS OFF)
@@ -44,7 +44,7 @@ static const entry_t table[] = {
     E(K(0,2), C_F3, SH_OFF, C_F3, SH_OFF), E(K(0,3), C_F3, SH_ON, C_F3, SH_ON),
     E(K(0,4), C_F5, SH_OFF, C_F5, SH_OFF), E(K(0,5), C_F5, SH_ON, C_F5, SH_ON),
     E(K(0,6), C_F7, SH_OFF, C_F7, SH_OFF), E(K(0,7), C_F7, SH_ON, C_F7, SH_ON),
-    // F9, F10: macros (handled in main.c)
+    // F9, F10: recorded macros (main.c)
     E(K(0,10), C_CRSR_UD, SH_OFF, C_CRSR_UD, SH_OFF),     // down
     E(K(0,11), C_CRSR_UD, SH_ON,  C_CRSR_UD, SH_ON),      // up
     L(K(0,12), C_HOME),                                    // CLR/HOME
@@ -176,8 +176,6 @@ void c64_map(const cbm_keys_t *k, kb_state_t *out) {
 
 const char *c64_macro(uint8_t key) {
     switch (key) {
-    case K(0,8):  return "load\"*\",8,1\r";      // F9
-    case K(0,9):  return "run\r";                // F10
     case K(5,14): return "00";                   // keypad 00
     default:      return 0;
     }
