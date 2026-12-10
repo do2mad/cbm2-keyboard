@@ -13,6 +13,5 @@ bool c64_scan(void);
 const kb_state_t *c64_keys(void);
 /** Number of keys held (RESTORE counts too). */
 int c64_held_count(void);
-const char *c64_key_name(uint8_t code);
 
 #endif

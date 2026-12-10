@@ -38,16 +38,6 @@ static uint32_t pb_mask;
 static kb_state_t raw, last_raw, stable;
 static int same_count;
 
-static const char *const names[64] = {
-    "INST/DEL", "RETURN", "CRSR LR", "F7", "F1", "F3", "F5", "CRSR UD",
-    "3", "W", "A", "4", "Z", "S", "E", "LSHIFT",
-    "5", "R", "D", "6", "C", "F", "T", "X",
-    "7", "Y", "G", "8", "B", "H", "U", "V",
-    "9", "I", "J", "0", "M", "K", "O", "N",
-    "+", "P", "L", "-", ".", ":", "@", ",",
-    "POUND", "*", ";", "CLR/HOME", "RSHIFT", "=", "UP ARROW", "/",
-    "1", "LEFT ARROW", "CTRL", "2", "SPACE", "C=", "Q", "RUN/STOP",
-};
 
 void c64_scan_init(void) {
     for (int i = 0; i < 8; i++) {
@@ -99,5 +89,3 @@ int c64_held_count(void) {
     for (int c = 0; c < 8; c++) n += __builtin_popcount(stable.cols[c]);
     return n;
 }
-
-const char *c64_key_name(uint8_t code) { return code < 64 ? names[code] : "?"; }

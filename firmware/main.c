@@ -14,7 +14,11 @@
 //   d     key log on/off           !s   status
 //   !r    Bluetooth: disconnect and search again
 //   !u    USB keyboard output, !u0..!u4 choose it (see usb_out.c)
-//   !v    supply voltage
+//   !v    supply voltage           !m   macros (see ftext_command)
+//
+// Macros (ftext.c): CTRL + F1..F8 short = play, held 2 s = record. After releasing the keys a hint is
+// typed, then the recording starts; CTRL + any F-key ends it. Stored in this keyboard, so they work at
+// every C64 and at a computer on USB. CTRL + F-key does not go out (a Pico64 has macros of its own).
 //
 // C= + F10 types firmware version and supply voltage, e.g. "cbm2 v0.3.1 akku 3.92v 80%"
 // (on the C64 screen, or on the computer via USB).
@@ -50,14 +54,15 @@
 #include "c64_map.h"
 #endif
 #include "macro.h"
+#include "ftext.h"
 #include "ble_link.h"
 #include "usb_kbd.h"
 #include "usb_out.h"
 #include "battery.h"
 #include "wire.h"
 
-#define CBM2_VERSION "0.5.1"
-#define C64KB_VERSION "0.2.1"
+#define CBM2_VERSION "0.5.2-test1"
+#define C64KB_VERSION "0.2.2-test1"
 
 #if KB_C64
 // Same PCB and firmware, but an original C64 keyboard on J1 (see c64_scan.c).
@@ -85,7 +90,7 @@
 static btstack_timer_source_t tick, led_timer;
 #endif
 static bool key_log = true;
-static char line[32];
+static char line[540];           // !m<n> <text> can be long
 static size_t line_len;
 
 #if KB_C64
@@ -130,19 +135,125 @@ static void status(void) {
     printf("key log %s\n", key_log ? "on" : "off");
 }
 
+// ---------------------------------------------------------------------------
+// macros on CTRL + F1..F8
+
+static int  rec_arm = -1;         // recording starts into this slot once the hint is typed
+static char say_buf[48];          // text for the screen, typed once the keys are released
+static bool say_pending;
+
+static void say(const char *t) {
+    snprintf(say_buf, sizeof(say_buf), "%s\n", t);      // \n: SHIFT + RETURN, no SYNTAX ERROR
+    say_pending = true;
+}
+
+static const char *slot_lower(int slot) {               // "f1": the macro types capitals with SHIFT
+    static char b[4];
+    snprintf(b, sizeof(b), "f%c", ftext_slot_name(slot)[1]);
+    return b;
+}
+
+static void record_arm(int slot) {
+    char t[40];
+    snprintf(t, sizeof(t), "%s aufnahme jetzt, ende: ctrl+%s", slot_lower(slot), slot_lower(slot));
+    rec_arm = slot;
+    say(t);
+    printf("CTRL + %s: recording starts once the hint is typed\n", ftext_slot_name(slot));
+}
+
+// s = the keys held now, as C64 keys; on return the keys that go out
+static void makro_tick(kb_state_t *s) {
+    static kb_state_t kprev, rec_prev;
+    int slot = -1;
+    char t[40];
+    ft_event_t ev = ftext_combo(s, &kprev, &slot);
+    kprev = *s;
+    bool busy = macro_busy() || ftext_busy() || say_pending || rec_arm >= 0;
+    if (ev == FT_STOP && ftext_recording() >= 0) {
+        slot = ftext_recording();
+        int n = ftext_record_stop();
+        if (n < 0)  snprintf(t, sizeof(t), "makro speicherfehler");
+        else if (n) snprintf(t, sizeof(t), "%s ok %d tasten", slot_lower(slot), n);
+        else        snprintf(t, sizeof(t), "%s leer", slot_lower(slot));
+        say(t);
+    } else if (ev == FT_RECORD && !busy && ftext_recording() < 0) {
+        record_arm(slot);
+    } else if (ev == FT_PLAY && !busy && ftext_recording() < 0) {
+        if (ftext_play(slot)) { if (key_log) printf("macro CTRL + %s\n", ftext_slot_name(slot)); }
+        else {
+            snprintf(t, sizeof(t), "%s leer, 2 s halten = aufnahme", slot_lower(slot));
+            say(t);
+        }
+    }
+    // hint / message: once all keys are released (except SHIFT, it may be locked)
+    kb_state_t k = *s;
+    k.cols[KB_LSHIFT_COL] &= (uint8_t)~(1u << KB_LSHIFT_ROW);
+    k.cols[KB_RSHIFT_COL] &= (uint8_t)~(1u << KB_RSHIFT_ROW);
+    if (kb_empty(&k) && !macro_busy() && !ftext_busy()) {
+        if (say_pending) {
+            if (macro_start(say_buf)) say_pending = false;
+        } else if (rec_arm >= 0) {
+            ftext_record_start(rec_arm);
+            rec_arm = -1;
+            rec_prev = *s;
+            printf("recording - type on the keyboard, CTRL + an F-key ends it\n");
+        }
+    }
+    if (ftext_fkeys_masked(s))                           // CTRL + F-key does not go out
+        s->cols[0] &= (uint8_t)~((1u << C_F1) | (1u << C_F3) | (1u << C_F5) | (1u << C_F7));   // all in PA column 0
+    if (macro_busy())      macro_tick(s);
+    else if (ftext_busy()) ftext_tick(s);
+    if (ftext_recording() >= 0) {                        // what goes out is recorded (F9 / F10 / 00 as well)
+        ftext_record_keys(s, &rec_prev);
+        rec_prev = *s;
+    }
+}
+
+// F-key number 1..8 -> slot (slot 0..3 = F1 / F3 / F5 / F7, 4..7 = F2 / F4 / F6 / F8)
+static int fkey_slot(int f) {
+    if (f < 1 || f > 8) return -1;
+    return (f & 1) ? (f - 1) / 2 : 4 + f / 2 - 1;
+}
+
+static void ftext_command(const char *a) {
+    if (!*a) {
+        for (int f = 1; f <= 8; f++) ftext_print(fkey_slot(f));
+        printf("!m<1..8> <text> sets CTRL + F<n> (| = RETURN, lower case = without SHIFT), !m<n>- empties it,\n"
+               "!mr<n> records on the keyboard (end: CTRL + F-key), !mp<n> plays it\n");
+        return;
+    }
+    char op = 0;
+    if (*a == 'r' || *a == 'R' || *a == 'p' || *a == 'P') op = (char)tolower((unsigned char)*a++);
+    int slot = fkey_slot(*a - '0');
+    if (slot < 0) { printf("F-key 1..8, e.g. !m1 or !mr3\n"); return; }
+    a++;
+    bool busy = macro_busy() || ftext_busy() || say_pending || rec_arm >= 0 || ftext_recording() >= 0;
+    if (op && busy) printf("busy\n");
+    else if (op == 'r') record_arm(slot);
+    else if (op == 'p') {
+        if (!ftext_play(slot)) printf("CTRL + %s: empty\n", ftext_slot_name(slot));
+    } else if (*a == '-') {
+        printf(ftext_clear(slot) ? "CTRL + %s emptied\n" : "CTRL + %s: error\n", ftext_slot_name(slot));
+    } else if (*a == ' ') {
+        if (ftext_set_text(slot, a + 1) < 0) printf("CTRL + %s: error\n", ftext_slot_name(slot));
+        else ftext_print(slot);
+    } else ftext_print(slot);
+}
+
 static void console(void) {
     int c;
     while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
         if (c == '\r' || c == '\n') {
             if (line_len == 0) continue;
             line[line_len] = 0;
+            if (line[0] == '!' && (line[1] == 'm' || line[1] == 'M')) { ftext_command(line + 2); line_len = 0; continue; }
             for (size_t i = 0; i < line_len; i++) line[i] = (char)tolower((unsigned char)line[i]);
             if (!strcmp(line, "d"))       { key_log = !key_log; printf("key log %s\n", key_log ? "on" : "off"); }
             else if (!strcmp(line, "!s")) status();
             else if (!strcmp(line, "!r")) ble_link_reconnect();
             else if (!strcmp(line, "!v")) printf("supply: %s\n", battery_text(wire_connected()));
             else if (!usb_out_command(line, line_len))
-                printf("commands: d (key log), !s (status), !r (Bluetooth search again), !v (voltage), !u / !u0..!u4 (USB output)\n");
+                printf("commands: d (key log), !s (status), !r (Bluetooth search again), !v (voltage), !u / !u0..!u4 (USB output), !m (macros)\n");
             line_len = 0;
         } else if ((c == 8 || c == 127) && line_len > 0) {
             line_len--;
@@ -186,7 +297,7 @@ static void tick_body(void) {
         n = 0;
 #if KB_C64
         bool changed = c64_scan();
-        if (changed || c64_held_count() > 0 || macro_busy())
+        if (changed || c64_held_count() > 0 || macro_busy() || ftext_busy())
             active_until = make_timeout_time_ms(IDLE_AFTER_MS);
         kb_state_t s = *c64_keys();
         if (changed) {
@@ -194,13 +305,12 @@ static void tick_body(void) {
             static bool prev_f1;
             bool f1 = kb_held(&s, C_F1);
             if (f1 && !prev_f1 && kb_held(&s, C_CTRL) && kb_held(&s, C_CMDR) &&
-                macro_start(info_text()) && key_log) printf("macro: info\n");
+                ftext_recording() < 0 && !ftext_busy() && macro_start(info_text()) && key_log) printf("macro: info\n");
             prev_f1 = f1;
         }
-        if (macro_busy()) macro_tick(&s);
 #else
         bool changed = cbm_scan();
-        if (changed || cbm_keys()->n > 0 || macro_busy())
+        if (changed || cbm_keys()->n > 0 || macro_busy() || ftext_busy())
             active_until = make_timeout_time_ms(IDLE_AFTER_MS);
         if (changed) {
             // macro keys: start on press
@@ -211,31 +321,32 @@ static void tick_body(void) {
                 const char *m = NULL;
                 if (!was) {
                     if (k->held[i] == CBM_KEY(0, 9) && cbm_is_held(CBM_KEY(4, 11)))   // C= + F10
-                        m = info_text();
+                        m = ftext_recording() < 0 ? info_text() : NULL;
                     else
                         m = c64_macro(k->held[i]);
                 }
-                if (m && macro_start(m) && key_log) printf("macro: %s\n", cbm_key_name(k->held[i]));
+                if (m && !ftext_busy() && macro_start(m) && key_log) printf("macro: %s\n", cbm_key_name(k->held[i]));
             }
             memcpy(prev_held, k->held, sizeof(prev_held));
             prev_n = k->n;
         }
         kb_state_t s;
-        if (macro_busy()) macro_tick(&s);
-        else              c64_map(cbm_keys(), &s);
+        c64_map(cbm_keys(), &s);
 #endif
+        makro_tick(&s);
 #if CBM2_BT
         // newly coupled: type "gekoppelt <address> <version> <supply>" on that C64 (after 0.8 s)
         static bool coupled_msg;
         static absolute_time_t coupled_at;
         if (ble_link_take_coupled()) { coupled_msg = true; coupled_at = make_timeout_time_ms(800); }
-        if (coupled_msg && time_reached(coupled_at) && ble_link_ready() && !macro_busy()) {
+        if (coupled_msg && time_reached(coupled_at) && ble_link_ready() && !macro_busy() &&
+            !ftext_busy() && ftext_recording() < 0 && rec_arm < 0) {
             static char msg[96];             // macro_start() types at most 63 characters
             snprintf(msg, sizeof(msg), "gekoppelt %s %s", ble_link_partner_short(), info_text());
             if (macro_start(msg)) { coupled_msg = false; if (key_log) printf("macro: %s\n", msg); }
         }
 #endif
-        if (changed && key_log && !macro_busy()) log_keys(&s);
+        if (changed && key_log && !macro_busy() && !ftext_busy()) log_keys(&s);
         if (memcmp(&s, &last_out, sizeof(s)) != 0) {
             last_out = s;
             ble_link_send(&s);
@@ -260,7 +371,7 @@ static uint32_t led_step(void) {
 #else
     gpio_put(LED_PIN, on);
 #endif
-    if (ble_link_pairing()) return on ? 60 : 140;          // coupling: fast flashing
+    if (ble_link_pairing() || ftext_recording() >= 0) return on ? 60 : 140;   // coupling / recording: fast flashing
     return on ? 60 : ((ble_link_ready() || wire_connected()) ? 4000 : 940);
 }
 
@@ -308,6 +419,7 @@ int main(void) {
     if (cyw43_arch_init()) return -1;
 
     usb_out_init();
+    ftext_init();
     ble_link_init(pair_new);
 
     tick.process = &on_tick;
@@ -338,6 +450,7 @@ int main(void) {
     gpio_init(LED_PIN);
     gpio_set_dir(LED_PIN, GPIO_OUT);
     usb_out_init();
+    ftext_init();
     usb_kbd_init();
     stdio_init_all();
     printf(PRODUCT " v" FW_VERSION " (RP2040, cable only) starting\n");

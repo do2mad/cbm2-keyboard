@@ -1,5 +1,5 @@
 // CBM2 Keyboard – types short texts (macros) on the C64 keyboard
-// Copyright (c) 2026 Martin Oswald (1mhz.de) - SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Martin Oswald (1MHz.de) - SPDX-License-Identifier: MIT
 //
 // Every character: key pressed for PRESS_MS, released for RELEASE_MS - long
 // enough for the KERNAL (scans every 1/60 s), also over Bluetooth.
@@ -20,10 +20,14 @@ static const uint8_t letters[26] = {
 static const uint8_t digits[10] = { C_0, C_1, C_2, C_3, C_4, C_5, C_6, C_7, C_8, C_9 };
 
 static const struct { char c; uint8_t code; bool shift; } symbols[] = {
-    {' ', C_SPACE, false}, {'\r', C_RETURN, false}, {'\n', C_RETURN, true},   // \n = SHIFT + RETURN: next line, not executed {'"', C_2, true}, {'*', C_STAR, false},
+    {' ', C_SPACE, false}, {'\r', C_RETURN, false},
+    {'\n', C_RETURN, true},                   // \n = SHIFT + RETURN: next line, not executed
+    {'"', C_2, true}, {'*', C_STAR, false},   // (up to 0.5.1 these two were inside the comment above)
     {',', C_COMMA, false}, {'.', C_PERIOD, false}, {':', C_COLON, false}, {';', C_SEMI, false},
     {'/', C_SLASH, false}, {'=', C_EQUAL, false}, {'+', C_PLUS, false}, {'-', C_MINUS, false},
     {'@', C_AT, false}, {'!', C_1, true}, {'$', C_4, true}, {'%', C_5, true}, {'(', C_8, true}, {')', C_9, true},
+    {'#', C_3, true}, {'&', C_6, true}, {'\'', C_7, true}, {'<', C_COMMA, true}, {'>', C_PERIOD, true},
+    {'?', C_SLASH, true}, {'[', C_COLON, true}, {']', C_SEMI, true}, {'^', C_UPARROW, false},
 };
 
 static char text_buf[64];       // up to 63 characters (the "gekoppelt ..." message with a long test version)
@@ -46,8 +50,7 @@ bool macro_start(const char *t) {
 
 bool macro_busy(void) { return text != 0; }
 
-static bool key_for(char c, kb_state_t *s) {
-    memset(s, 0, sizeof(*s));
+bool macro_char_key(char c, uint8_t *code_out, bool *shift_out) {
     uint8_t code = C_NONE;
     bool shift = false;
     if (c >= 'a' && c <= 'z') code = letters[c - 'a'];
@@ -58,6 +61,26 @@ static bool key_for(char c, kb_state_t *s) {
             if (symbols[i].c == c) { code = symbols[i].code; shift = symbols[i].shift; break; }
     }
     if (code == C_NONE) return false;
+    *code_out = code;
+    *shift_out = shift;
+    return true;
+}
+
+char macro_key_char(uint8_t code, bool shift) {
+    if (code == C_RETURN) return shift ? 0 : '\r';
+    for (int i = 0; i < 26; i++) if (letters[i] == code) return (char)((shift ? 'A' : 'a') + i);
+    if (!shift) for (int i = 0; i < 10; i++) if (digits[i] == code) return (char)('0' + i);
+    for (size_t i = 0; i < sizeof(symbols) / sizeof(symbols[0]); i++)
+        if (symbols[i].code == code && symbols[i].shift == shift && symbols[i].c != '\r' && symbols[i].c != '\n')
+            return symbols[i].c;
+    return 0;
+}
+
+static bool key_for(char c, kb_state_t *s) {
+    memset(s, 0, sizeof(*s));
+    uint8_t code;
+    bool shift;
+    if (!macro_char_key(c, &code, &shift)) return false;
     kb_press_code(s, code);
     if (shift) kb_press(s, KB_LSHIFT_COL, KB_LSHIFT_ROW);
     return true;
@@ -83,3 +106,17 @@ void macro_tick(kb_state_t *out) {
     }
     *out = current;
 }
+
+// names of the C64 keys (key log, !m)
+static const char *const names[64] = {
+    "INST/DEL", "RETURN", "CRSR LR", "F7", "F1", "F3", "F5", "CRSR UD",
+    "3", "W", "A", "4", "Z", "S", "E", "LSHIFT",
+    "5", "R", "D", "6", "C", "F", "T", "X",
+    "7", "Y", "G", "8", "B", "H", "U", "V",
+    "9", "I", "J", "0", "M", "K", "O", "N",
+    "+", "P", "L", "-", ".", ":", "@", ",",
+    "POUND", "*", ";", "CLR/HOME", "RSHIFT", "=", "UP ARROW", "/",
+    "1", "LEFT ARROW", "CTRL", "2", "SPACE", "C=", "Q", "RUN/STOP",
+};
+
+const char *c64_key_name(uint8_t code) { return code < 64 ? names[code] : "?"; }

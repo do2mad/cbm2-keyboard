@@ -29,6 +29,7 @@ add_executable(cbm2_keyboard
     ${KB_SCAN}
     ${KB_MAP}
     macro.c
+    ftext.c
     usb_kbd.c
     usb_out.c
     battery.c
