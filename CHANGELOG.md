@@ -2,6 +2,22 @@
 
 CBM2 Keyboard. Neueste Version zuerst.
 
+## v0.7.0 – 2026-12-11
+
+### Deutsch
+
+- **Makros auf den F-Tasten** (CBM2 0.5.2: CTRL + F1 … F10, C64 Keyboard 0.2.2: CTRL + F1 … F8): kurz = abspielen, 2 s halten = aufnehmen, CTRL + F-Taste = Ende. Bis 500 Tastendrücke je Taste, gespeichert in der Tastatur, auch am USB nutzbar.
+- **CBM2: F9 und F10 sind nicht mehr vorbelegt**, sondern frei für eigene Makros (auch ohne CTRL). In 0.5.1 tippte F9 `LOAD,8,1` statt `LOAD"*",8,1`.
+- **Einstellungen im Browser:** [1mhz.de/Pico64/konsole.html](https://1mhz.de/Pico64/konsole.html) (Chrome/Edge). Neue Befehle: `!m` Makros, `!c` neu koppeln, `!?` alle Einstellungen.
+- Reset und Kernal-Umschaltung mit CE bzw. RESTORE (Pico64 ab 0.15.1) beschrieben.
+
+### English
+
+- **Macros on the F keys** (CBM2 0.5.2: CTRL + F1 … F10, C64 Keyboard 0.2.2: CTRL + F1 … F8): short = play, held 2 s = record, CTRL + F key = end. Up to 500 key presses per key, stored in the keyboard, also usable on USB.
+- **CBM2: F9 and F10 are no longer preset** but free for your own macros (also without CTRL). In 0.5.1 F9 typed `LOAD,8,1` instead of `LOAD"*",8,1`.
+- **Settings in the browser:** [1mhz.de/Pico64/konsole.html](https://1mhz.de/Pico64/konsole.html) (Chrome/Edge). New commands: `!m` macros, `!c` couple again, `!?` all settings.
+- Reset and kernal switching with CE or RESTORE (Pico64 from 0.15.1) documented.
+
 ## v0.6.1 – 2026-12-02
 
 ### Deutsch

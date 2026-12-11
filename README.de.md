@@ -119,8 +119,8 @@ Die Tasten werden **nach Zeichen** umgesetzt – es kommt an, was auf der Kappe 
 | ← / £ | ←, mit SHIFT £ |
 | π | π |
 | F1–F8 | F1–F8 (F2 = SHIFT + F1 usw.) |
-| F9 | tippt `LOAD"*",8,1` und RETURN |
-| F10 | tippt `RUN` und RETURN |
+| F9, F10 | spielen ihr aufgenommenes Makro (ab 0.5.2, siehe unten) |
+| CTRL + F1–F10 | Makros (ab 0.5.2, siehe unten) |
 | C= + F10 | Version und Versorgung |
 | Cursortasten | CRSR |
 | CLR/HOME, INS/DEL, RUN/STOP | gleich |
@@ -133,6 +133,36 @@ Die Tasten werden **nach Zeichen** umgesetzt – es kommt an, was auf der Kappe 
 | CTRL / C= + Ziffer | Ziffer bleibt Ziffer (Farben, RVS) |
 | SHIFT, SHIFT LOCK, CTRL, C= | gleich |
 
+## Makros auf den F-Tasten (ab 0.5.2, C64 Keyboard ab 0.2.2)
+
+Auf **CTRL + F1 … F10** (C64-Tastatur: F1 … F8, F2 / F4 / F6 / F8 mit SHIFT) lässt sich je ein Makro
+mit bis zu 500 Tastendrücken aufnehmen – auch RETURN, Cursortasten, Farben und Grafikzeichen.
+
+| Tasten | Wirkung |
+|---|---|
+| CTRL + F-Taste kurz | Makro abspielen |
+| CTRL + F-Taste 2 s halten | aufnehmen: Nach dem Loslassen erscheint `f1 aufnahme jetzt, ende: ctrl+f1`, dann tippen. Die LED blinkt schnell. |
+| CTRL + F-Taste während der Aufnahme | Aufnahme beenden und speichern |
+| F9 / F10 allein (nur CBM-II) | Makro abspielen |
+
+Die Makros liegen in der Tastatur: Sie gelten an jedem C64 und auch als USB-Tastatur am MiSTer / PC, und
+ein Firmware-Update lässt sie stehen. Am Computer lassen sie sich unter
+[1mhz.de/Pico64/konsole.html](https://1mhz.de/Pico64/konsole.html) eintippen und ändern. F9 und F10 sind
+nicht mehr vorbelegt; die alten Texte kommen mit `!m9 load"*",8,1|` und `!m10 run|` zurück.
+
+## Reset und Kernal-Umschaltung am C64
+
+Das macht der Pico64 (ab 0.15.1, dort verdrahtet und eingeschaltet), die Tastatur löst es aus.
+**CE** ist die RESTORE-Taste der CBM-II-Tastatur:
+
+| CBM-II-Tastatur | C64-Tastatur | Wirkung |
+|---|---|---|
+| CE + 1 … 8 | RESTORE + 1 … 8 | Kernal wählen |
+| CE 2 s halten | RESTORE 2 s halten | Reset |
+| CE 4 s halten | RESTORE 4 s halten | Hard-Reset |
+| CTRL + C= + F5 | CTRL + C= + F5 | Kernal-Funktion des Pico64 ein / aus |
+| CTRL + C= + F3 | CTRL + C= + F3 | Zustand des Pico64 auf den Bildschirm tippen |
+
 ## Auch für die C64-Tastatur: C64 Keyboard
 
 Dieselbe Platine nimmt auch eine **originale C64-Tastatur** auf – ohne Umbau, nur mit anderer
@@ -142,10 +172,11 @@ USB-Tastatur.
 
 - **Stecker:** den 20-poligen C64-Stecker **umgedreht** an das Ende von J1 stecken – C64-Pin 1 auf
   J1 Pin 23, der Kodierplatz (C64-Pin 2) auf den Kodierplatz J1 Pin 22. J1 Pin 1–3 bleiben frei.
-- **Wie beim CBM2 Keyboard:** Kabel oder Bluetooth zum Pico64, USB-Tastatur, Akku, Stromsparen, LED.
+- **Wie beim CBM2 Keyboard:** Kabel oder Bluetooth zum Pico64, USB-Tastatur, Akku, Stromsparen, LED,
+  Makros auf CTRL + F1 … F8.
 - **USB-Ausgabe** wählen mit **RESTORE + F1 / F3 / F5 / F7 / F8** (MiSTer, PC deutsch, PC US,
   Mac deutsch, Mac US), RESTORE allein = F11 beim MiSTer.
-- **CTRL + C= + F1** tippt Version und Versorgung, z. B. `c64kb v0.2.1 akku 3.92v 80%` – der Cursor
+- **CTRL + C= + F1** tippt Version und Versorgung, z. B. `c64kb v0.2.2 akku 3.92v 80%` – der Cursor
   steht danach am Anfang der nächsten Zeile (ab 0.2.1).
 - Tasten kommen 1:1 an – Buchstaben wiederholen sich wie beim echten C64 nicht von selbst;
   `POKE 650,128` schaltet die Wiederholung für alle Tasten ein.
@@ -194,10 +225,24 @@ Die Tastatur hat einen 23-poligen Stecker (2,54 mm, 22 Kontakte belegt, ein Kodi
 
 **Platine:** Gerber-Dateien, Stückliste und Fotos in [hardware/](hardware/README.de.md).
 
-## Konsole
+## Einstellungen im Browser und Konsole
 
-Über USB (115200 Baud) gibt es eine Konsole: `d` Tastenlog an/aus, `!s` Status, `!r` Bluetooth neu
-suchen, `!v` Spannung, `!u` bzw. `!u0`…`!u4` USB-Ausgabe wählen.
+**Am bequemsten (ab 0.5.2 / C64 Keyboard 0.2.2):** [1mhz.de/Pico64/konsole.html](https://1mhz.de/Pico64/konsole.html)
+– Tastatur per USB anstecken, „Verbinden“ (Chrome / Edge). Makros, USB-Ausgabe, Verbindung und Status zum
+Anklicken, dazu die Konsole mit erklärter Befehlsliste.
+
+Oder mit einem Terminal (115200 Baud):
+
+| Befehl | Wirkung |
+|---|---|
+| `!s`, `!v` | Status, Spannung |
+| `d` | Tastenlog an / aus |
+| `!r`, `!c` | Bluetooth neu suchen, Pico64 vergessen und neu koppeln |
+| `!u`, `!u0` … `!u4` | USB-Ausgabe zeigen, wählen |
+| `!m` | alle Makros zeigen |
+| `!m1 <text>`, `!m1-` | Makro F1 setzen (`\|` = RETURN), leeren |
+| `!mr1`, `!mp1` | Makro F1 aufnehmen, abspielen |
+| `!?` | alle Einstellungen als Datenzeilen (für die Browser-Seite) |
 
 ## Firmware selbst bauen
 

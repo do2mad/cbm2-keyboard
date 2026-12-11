@@ -118,8 +118,8 @@ Keys are translated **by character** – you get what is printed on the keycap.
 | ← / £ | ←, with SHIFT £ |
 | π | π |
 | F1–F8 | F1–F8 (F2 = SHIFT + F1 etc.) |
-| F9 | types `LOAD"*",8,1` and RETURN |
-| F10 | types `RUN` and RETURN |
+| F9, F10 | play their recorded macro (from 0.5.2, see below) |
+| CTRL + F1–F10 | macros (from 0.5.2, see below) |
 | C= + F10 | version and power supply |
 | Cursor keys | CRSR |
 | CLR/HOME, INS/DEL, RUN/STOP | same |
@@ -132,6 +132,36 @@ Keys are translated **by character** – you get what is printed on the keycap.
 | CTRL / C= + digit | digit stays a digit (colours, RVS) |
 | SHIFT, SHIFT LOCK, CTRL, C= | same |
 
+## Macros on the F keys (from 0.5.2, C64 Keyboard from 0.2.2)
+
+**CTRL + F1 … F10** (C64 keyboard: F1 … F8, F2 / F4 / F6 / F8 with SHIFT) each hold a recorded macro of up
+to 500 key presses – including RETURN, cursor keys, colours and graphics characters.
+
+| Keys | Effect |
+|---|---|
+| CTRL + F key, short | play the macro |
+| CTRL + F key, held 2 s | record: after releasing, `f1 aufnahme jetzt, ende: ctrl+f1` ("recording now, end: …") appears, then type. The LED flashes fast. |
+| CTRL + F key while recording | end the recording and store it |
+| F9 / F10 alone (CBM-II only) | play the macro |
+
+The macros are stored in the keyboard: they work at every C64 and also as USB keyboard on the MiSTer / PC,
+and a firmware update keeps them. On a computer they can be typed in and changed at
+[1mhz.de/Pico64/konsole.html](https://1mhz.de/Pico64/konsole.html). F9 and F10 are no longer preset;
+`!m9 load"*",8,1|` and `!m10 run|` bring the old texts back.
+
+## Reset and kernal switching on the C64
+
+This is done by the Pico64 (from 0.15.1, wired and switched on there), the keyboard triggers it.
+**CE** is the RESTORE key of the CBM-II keyboard:
+
+| CBM-II keyboard | C64 keyboard | Effect |
+|---|---|---|
+| CE + 1 … 8 | RESTORE + 1 … 8 | choose a kernal |
+| hold CE 2 s | hold RESTORE 2 s | reset |
+| hold CE 4 s | hold RESTORE 4 s | hard reset |
+| CTRL + C= + F5 | CTRL + C= + F5 | kernal function of the Pico64 on / off |
+| CTRL + C= + F3 | CTRL + C= + F3 | type the state of the Pico64 on the screen |
+
 ## Also for the C64 keyboard: C64 Keyboard
 
 The same PCB also takes an **original C64 keyboard** – no modification, just another firmware
@@ -140,10 +170,11 @@ wireless keyboard for a Pico64 in another C64, by cable or Bluetooth, or into a 
 
 - **Plug:** put the 20-pin C64 plug **turned round** onto the end of J1 – C64 pin 1 on J1 pin 23,
   the key position (C64 pin 2) on the key position J1 pin 22. J1 pins 1–3 stay free.
-- **Same as the CBM2 Keyboard:** cable or Bluetooth to the Pico64, USB keyboard, battery, power saving, LED.
+- **Same as the CBM2 Keyboard:** cable or Bluetooth to the Pico64, USB keyboard, battery, power saving, LED,
+  macros on CTRL + F1 … F8.
 - **USB output** chosen with **RESTORE + F1 / F3 / F5 / F7 / F8** (MiSTer, PC German, PC US,
   Mac German, Mac US), RESTORE alone = F11 on the MiSTer.
-- **CTRL + C= + F1** types version and power supply, e.g. `c64kb v0.2.1 akku 3.92v 80%` – the cursor then
+- **CTRL + C= + F1** types version and power supply, e.g. `c64kb v0.2.2 akku 3.92v 80%` – the cursor then
   stands at the start of the next line (from 0.2.1).
 - Keys are passed on 1:1 – like on a real C64, letters do not repeat by themselves;
   `POKE 650,128` turns on repeat for all keys.
@@ -192,10 +223,24 @@ The keyboard has a 23-position connector (2.54 mm, 22 contacts used, one key pos
 
 **PCB:** Gerber files, parts list and photos in [hardware/](hardware/).
 
-## Console
+## Settings in the browser and console
 
-Over USB (115200 baud) there is a console: `d` key log on/off, `!s` status, `!r` rescan Bluetooth,
-`!v` voltage, `!u` or `!u0`…`!u4` choose USB output.
+**Easiest (from 0.5.2 / C64 Keyboard 0.2.2):** [1mhz.de/Pico64/konsole.html](https://1mhz.de/Pico64/konsole.html)
+– plug the keyboard in via USB, “Connect” (Chrome / Edge). Macros, USB output, link and status by clicking,
+plus the console with an explained command list.
+
+Or with a terminal (115200 baud):
+
+| Command | Effect |
+|---|---|
+| `!s`, `!v` | status, voltage |
+| `d` | key log on / off |
+| `!r`, `!c` | search Bluetooth again, forget the Pico64 and couple again |
+| `!u`, `!u0` … `!u4` | show, choose the USB output |
+| `!m` | show all macros |
+| `!m1 <text>`, `!m1-` | set macro F1 (`\|` = RETURN), empty it |
+| `!mr1`, `!mp1` | record, play macro F1 |
+| `!?` | all settings as data lines (for the browser page) |
 
 ## Building the firmware
 
