@@ -425,3 +425,8 @@ bool usb_out_command(const char *cmd, size_t len) {
     }
     return true;
 }
+
+void usb_out_dump(void) {
+    for (int i = 0; i < OUT_COUNT; i++) printf("#opt usb %d %s\n", i, out_name[i]);
+    printf("#cfg usb %d\n", out_mode);
+}

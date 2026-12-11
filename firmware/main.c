@@ -15,6 +15,7 @@
 //   !r    Bluetooth: disconnect and search again
 //   !u    USB keyboard output, !u0..!u4 choose it (see usb_out.c)
 //   !v    supply voltage           !m   macros (see ftext_command)
+//   !c    couple again: forget the Pico64, search close by       !?   all settings (web console)
 //
 // Macros (ftext.c): CTRL + F1..F8 short = play, held 2 s = record. After releasing the keys a hint is
 // typed, then the recording starts; CTRL + any F-key ends it. Stored in this keyboard, so they work at
@@ -62,8 +63,8 @@
 #include "battery.h"
 #include "wire.h"
 
-#define CBM2_VERSION "0.5.2-test2"
-#define C64KB_VERSION "0.2.2-test2"
+#define CBM2_VERSION "0.5.2-test3"
+#define C64KB_VERSION "0.2.2-test3"
 
 #if KB_C64
 // Same PCB and firmware, but an original C64 keyboard on J1 (see c64_scan.c).
@@ -256,6 +257,25 @@ static void ftext_command(const char *a) {
     } else ftext_print(slot);
 }
 
+// web console (1mhz.de/Pico64/konsole.html): everything as "#" lines
+static void web_dump(void) {
+#if KB_C64
+    printf("#dev c64kb " FW_VERSION "\n");
+#else
+    printf("#dev cbm2 " FW_VERSION "\n");
+#endif
+    printf("#info supply %s\n", battery_text(wire_connected()));
+    printf("#info link %s\n", wire_connected() ? "Kabel" : ble_link_ready() ? "Bluetooth" : "-");
+    printf("#cfg bt %d\n#cfg log %d\n", CBM2_BT ? 1 : 0, key_log ? 1 : 0);
+    usb_out_dump();
+    for (int f = 1; f <= FTEXT_SLOTS; f++) {
+        printf("#ftx %d ", f);
+        ftext_print_text(fkey_slot(f));
+        printf("\n");
+    }
+    printf("#end\n");
+}
+
 static void console(void) {
     int c;
     while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
@@ -267,9 +287,11 @@ static void console(void) {
             if (!strcmp(line, "d"))       { key_log = !key_log; printf("key log %s\n", key_log ? "on" : "off"); }
             else if (!strcmp(line, "!s")) status();
             else if (!strcmp(line, "!r")) ble_link_reconnect();
+            else if (!strcmp(line, "!c")) ble_link_pair_new();
+            else if (!strcmp(line, "!?")) web_dump();
             else if (!strcmp(line, "!v")) printf("supply: %s\n", battery_text(wire_connected()));
             else if (!usb_out_command(line, line_len))
-                printf("commands: d (key log), !s (status), !r (Bluetooth search again), !v (voltage), !u / !u0..!u4 (USB output), !m (macros)\n");
+                printf("commands: d (key log), !s (status), !r (Bluetooth search again), !c (couple again), !v (voltage), !u / !u0..!u4 (USB output), !m (macros)\n");
             line_len = 0;
         } else if ((c == 8 || c == 127) && line_len > 0) {
             line_len--;

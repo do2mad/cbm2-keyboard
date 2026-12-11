@@ -14,4 +14,7 @@ const char *usb_out_mode_name(void);
 /** Console commands "!u" (status) and "!u0".."!u4" (output mode). */
 bool usb_out_command(const char *cmd, size_t len);
 
+/** For the web console ("!?"): #opt usb <n> <name>, #cfg usb <n>. */
+void usb_out_dump(void);
+
 #endif
