@@ -1,7 +1,7 @@
 // CBM2 Keyboard – types short texts (macros) on the C64 keyboard
 // Copyright (c) 2026 Martin Oswald (1MHz.de) - SPDX-License-Identifier: MIT
 //
-// Every character: key pressed for PRESS_MS, released for RELEASE_MS - long
+// Every character: key pressed for PRESS_MS, released for RELEASE_MS (SHIFT MOD_MS before and after) - long
 // enough for the KERNAL (scans every 1/60 s), also over Bluetooth.
 
 #include "macro.h"
@@ -33,7 +33,10 @@ static const struct { char c; uint8_t code; bool shift; } symbols[] = {
 static char text_buf[64];       // up to 63 characters (the "gekoppelt ..." message with a long test version)
 static const char *text;
 static size_t pos;
-static bool pressed;
+#define MOD_MS 25
+static uint8_t key_code;
+static bool    key_shift;
+static uint8_t phase;            // 0 up, 1 SHIFT only, 2 key down, 3 SHIFT only after
 static absolute_time_t next;
 static kb_state_t current;
 
@@ -42,7 +45,7 @@ bool macro_start(const char *t) {
     snprintf(text_buf, sizeof(text_buf), "%s", t);      // the caller's buffer may change
     text = text_buf;
     pos = 0;
-    pressed = false;
+    phase = 0;
     next = get_absolute_time();
     memset(&current, 0, sizeof(current));
     return true;
@@ -76,28 +79,30 @@ char macro_key_char(uint8_t code, bool shift) {
     return 0;
 }
 
-static bool key_for(char c, kb_state_t *s) {
-    memset(s, 0, sizeof(*s));
-    uint8_t code;
-    bool shift;
-    if (!macro_char_key(c, &code, &shift)) return false;
-    kb_press_code(s, code);
-    if (shift) kb_press(s, KB_LSHIFT_COL, KB_LSHIFT_ROW);
-    return true;
-}
+// SHIFT goes down MOD_MS before the key and up MOD_MS after it (pressed in the same moment the
+// C64U sometimes scanned the key without SHIFT)
 
 void macro_tick(kb_state_t *out) {
     if (text && time_reached(next)) {
-        if (pressed) {                                 // release
-            memset(&current, 0, sizeof(current));
-            pressed = false;
+        memset(&current, 0, sizeof(current));
+        if (phase == 1) {
+            kb_press(&current, KB_LSHIFT_COL, KB_LSHIFT_ROW);
+            kb_press_code(&current, key_code);
+            phase = 2;
+            next = make_timeout_time_ms(PRESS_MS);
+        } else if (phase == 2 && key_shift) {
+            kb_press(&current, KB_LSHIFT_COL, KB_LSHIFT_ROW);
+            phase = 3;
+            next = make_timeout_time_ms(MOD_MS);
+        } else if (phase >= 2) {                       // release
+            phase = 0;
             next = make_timeout_time_ms(RELEASE_MS);
         } else {
-            while (text[pos] && !key_for(text[pos], &current)) pos++;   // skip unknown
+            while (text[pos] && !macro_char_key(text[pos], &key_code, &key_shift)) pos++;   // skip unknown
             if (text[pos]) {
                 pos++;
-                pressed = true;
-                next = make_timeout_time_ms(PRESS_MS);
+                if (key_shift) { kb_press(&current, KB_LSHIFT_COL, KB_LSHIFT_ROW); phase = 1; next = make_timeout_time_ms(MOD_MS); }
+                else           { kb_press_code(&current, key_code); phase = 2; next = make_timeout_time_ms(PRESS_MS); }
             } else {
                 text = 0;                              // done
                 memset(&current, 0, sizeof(current));
