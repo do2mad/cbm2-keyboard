@@ -66,8 +66,8 @@
 #include "battery.h"
 #include "wire.h"
 
-#define CBM2_VERSION "0.5.3-test1"
-#define C64KB_VERSION "0.2.3-test1"
+#define CBM2_VERSION "0.5.3"
+#define C64KB_VERSION "0.2.3"
 
 #if KB_C64
 // Same PCB and firmware, but an original C64 keyboard on J1 (see c64_scan.c).
@@ -271,6 +271,8 @@ static void web_dump(void) {
     printf("#info link %s\n", wire_connected() ? "Kabel" : ble_link_ready() ? "Bluetooth" : "-");
     printf("#cfg bt %d\n#cfg log %d\n", CBM2_BT ? 1 : 0, key_log ? 1 : 0);
     usb_out_dump();
+    for (int p = 0; p < PARTNERS; p++)                   // coupled Pico64: #cpl <1..4> <address> <connected 0/1>
+        if (ble_link_place_short(p)[0]) printf("#cpl %d %s %d\n", p + 1, ble_link_place_short(p), ble_link_place() == p ? 1 : 0);
     for (int f = 1; f <= FTEXT_SLOTS; f++) {
         printf("#ftx %d ", f);
         ftext_print_text(fkey_slot(f));

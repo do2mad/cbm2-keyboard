@@ -54,10 +54,13 @@ Ist das Kabel gesteckt, ist Bluetooth aus und der Strom kommt vom C64. Die Verz�
 Ohne Kabel verbindet sich der Pico 2 W per Bluetooth mit **seinem** Pico64 (oder BT-64 / Blue-64) –
 ohne PIN und ohne App. Nach einer Minute ohne Erfolg sucht er langsamer, um Strom zu sparen.
 
-**Koppeln (ab 0.5.0):** Die Tastatur merkt sich **einen** Pico64 und verbindet sich danach nur noch mit
-diesem – egal wie weit weg, auch wenn mehrere Pico64 im Raum sind.
+**Koppeln (ab 0.5.0, bis zu 4 Pico64 ab CBM2 0.5.3 / C64 Keyboard 0.2.3):** Die Tastatur merkt sich
+**bis zu 4 Pico64** und verbindet sich nur mit ihnen – egal wie weit weg, auch wenn noch andere Pico64
+im Raum sind. Sind mehrere davon an, nimmt sie den mit dem stärksten Signal.
 
 1. **C= + CTRL beim Einschalten halten** (eine neue Tastatur koppelt beim ersten Einschalten von selbst).
+   Der neue Pico64 kommt **dazu**, die schon gekoppelten bleiben; sind es 4, ersetzt er den am längsten
+   nicht benutzten.
 2. Die Tastatur **10–40 cm an den gewünschten C64** halten (bei geschlossenem Gehäuse eher dichter).
    Die LED blinkt schnell, solange gesucht wird. Es wird nur ein Pico64 in der Nähe genommen, der
    stärkste gewinnt.
@@ -66,6 +69,12 @@ diesem – egal wie weit weg, auch wenn mehrere Pico64 im Raum sind.
 
 Das schützt vor Verwechslungen, ist aber keine Sperre: Die App oder andere Geräte können sich weiter
 mit dem Pico64 verbinden.
+
+**Zu einem anderen C64 wechseln (ab 0.5.3 / 0.2.3):** **C= allein 1,5 s halten, dann + / −** = nächster /
+voriger gekoppelter C64, der gerade an ist (+ und − gehen dabei nicht an den C64; ausgeschaltete werden
+übersprungen). Drückt man vor Ablauf der 1,5 s eine andere Taste, bleibt C= ein normales C= (z. B.
+C= + SHIFT für den Zeichensatz). Gleiche Kombination wie bei Svens Tastatur (C64 Keyboard Pico 0.2.15).
+Gekoppelte Pico64 vergessen: Einstellungsseite „C64 & Profile“ oder `!cf1` … `!cf4`.
 
 ### USB
 
@@ -237,7 +246,8 @@ Oder mit einem Terminal (115200 Baud):
 |---|---|
 | `!s`, `!v` | Status, Spannung |
 | `d` | Tastenlog an / aus |
-| `!r`, `!c` | Bluetooth neu suchen, Pico64 vergessen und neu koppeln |
+| `!r`, `!c` | Bluetooth neu suchen, einen weiteren Pico64 dazu koppeln |
+| `!cn`, `!cp`, `!cf1` … `!cf4` | nächster / voriger gekoppelter C64, Pico64 auf diesem Platz vergessen |
 | `!u`, `!u0` … `!u4` | USB-Ausgabe zeigen, wählen |
 | `!m` | alle Makros zeigen |
 | `!m1 <text>`, `!m1-` | Makro F1 setzen (`\|` = RETURN), leeren |

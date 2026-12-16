@@ -6,7 +6,7 @@
 #include <stdbool.h>
 #include "kb.h"
 
-#define PARTNERS 4                  // coupled Pico64 (one settings profile each)
+#define PARTNERS 4                  // coupled Pico64
 
 /** Before hci_power_control(HCI_POWER_ON). pair_new = search for one more Pico64 close by
  *  (C= + CTRL held while switching on). */
