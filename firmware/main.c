@@ -15,7 +15,8 @@
 //   !r    Bluetooth: disconnect and search again
 //   !u    USB keyboard output, !u0..!u4 choose it (see usb_out.c)
 //   !v    supply voltage           !m   macros (see ftext_command)
-//   !c    couple again: forget the Pico64, search close by       !?   all settings (web console)
+//   !c    couple one more Pico64 (search close by)               !?   all settings (web console)
+//   !cn / !cp  next / previous coupled Pico64, !cf1..!cf4 forget the one on that place
 //
 // Macros (ftext.c): CTRL + F1..F8 short = play, held 2 s = record. After releasing the keys a hint is
 // typed, then the recording starts; CTRL + any F-key ends it. Stored in this keyboard, so they work at
@@ -25,10 +26,11 @@
 // C= + F10 types firmware version and supply voltage, e.g. "cbm2 v0.3.1 akku 3.92v 80%"
 // (on the C64 screen, or on the computer via USB).
 //
-// Coupling (Pico 2 W): the keyboard only talks to ONE Pico64 (see ble_link.c). Hold C= + CTRL
-// while switching on: the coupled Pico64 is forgotten, the keyboard searches for one close by
-// (10..40 cm; the Pico LED flashes fast). When coupled it types e.g.
-// "gekoppelt 3f2a cbm2 v0.5.0 akku 3.92v 80%" on that C64.
+// Coupling (Pico 2 W): the keyboard talks to up to 4 coupled Pico64 (see ble_link.c, from 0.5.3 /
+// 0.2.3). Hold C= + CTRL while switching on: one more Pico64 is coupled, the keyboard searches for
+// one close by (10..40 cm; the Pico LED flashes fast). When coupled it types e.g.
+// "gekoppelt 3f2a cbm2 v0.5.0 akku 3.92v 80%" on that C64. Several in reach: the strongest one.
+// C= held 1.5 s, then + / - : to the next / previous coupled Pico64 that is on (pswitch.c).
 //
 // Everything runs in the BTstack run loop on core 0; between timers the CPU sleeps.
 // Power saving (battery): slower scanning when idle, Bluetooth search with low duty
@@ -58,13 +60,14 @@
 #include "macro.h"
 #include "ftext.h"
 #include "ble_link.h"
+#include "pswitch.h"
 #include "usb_kbd.h"
 #include "usb_out.h"
 #include "battery.h"
 #include "wire.h"
 
-#define CBM2_VERSION "0.5.2"
-#define C64KB_VERSION "0.2.2"
+#define CBM2_VERSION "0.5.3"
+#define C64KB_VERSION "0.2.3"
 
 #if KB_C64
 // Same PCB and firmware, but an original C64 keyboard on J1 (see c64_scan.c).
@@ -268,6 +271,8 @@ static void web_dump(void) {
     printf("#info link %s\n", wire_connected() ? "Kabel" : ble_link_ready() ? "Bluetooth" : "-");
     printf("#cfg bt %d\n#cfg log %d\n", CBM2_BT ? 1 : 0, key_log ? 1 : 0);
     usb_out_dump();
+    for (int p = 0; p < PARTNERS; p++)                   // coupled Pico64: #cpl <1..4> <address> <connected 0/1>
+        if (ble_link_place_short(p)[0]) printf("#cpl %d %s %d\n", p + 1, ble_link_place_short(p), ble_link_place() == p ? 1 : 0);
     for (int f = 1; f <= FTEXT_SLOTS; f++) {
         printf("#ftx %d ", f);
         ftext_print_text(fkey_slot(f));
@@ -288,6 +293,10 @@ static void console(void) {
             else if (!strcmp(line, "!s")) status();
             else if (!strcmp(line, "!r")) ble_link_reconnect();
             else if (!strcmp(line, "!c")) ble_link_pair_new();
+            else if (!strcmp(line, "!cn") || !strcmp(line, "!cp")) {
+                if (!ble_link_switch(line[2] == 'n' ? 1 : -1)) printf("switch: needs Bluetooth and 2 coupled Pico64\n");
+            }
+            else if (!strncmp(line, "!cf", 3) && line[3] >= '1' && line[3] <= '4' && !line[4]) ble_link_forget(line[3] - '1');
             else if (!strcmp(line, "!?")) web_dump();
             else if (!strcmp(line, "!v")) printf("supply: %s\n", battery_text(wire_connected()));
             else if (!usb_out_command(line, line_len))
@@ -373,6 +382,14 @@ static void tick_body(void) {
 #endif
         makro_tick(&s);
 #if CBM2_BT
+        // C= held 1.5 s, then + / - : next / previous coupled Pico64 (pswitch.c)
+        if (!macro_busy() && !ftext_busy() && ftext_recording() < 0) {
+            int ps = pswitch_filter(&s);
+            if (ps == PS_NEXT || ps == PS_PREV) {
+                bool ok = ble_link_switch(ps == PS_NEXT ? 1 : -1);
+                printf("C= + %c: %s\n", ps == PS_NEXT ? '+' : '-', ok ? "switching the Pico64" : "only one Pico64 coupled / cable");
+            }
+        }
         // newly coupled: type "gekoppelt <address> <version> <supply>" on that C64 (after 0.8 s)
         static bool coupled_msg;
         static absolute_time_t coupled_at;

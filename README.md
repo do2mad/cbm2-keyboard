@@ -54,16 +54,24 @@ games like Frogger play just like with the original keyboard.
 Without the cable the Pico 2 W connects via Bluetooth to **its** Pico64 (or BT-64 / Blue-64) – no PIN,
 no app. After a minute without success it scans more slowly to save power.
 
-**Coupling (from 0.5.0):** the keyboard remembers **one** Pico64 and from then on only connects to
-that one – at any distance, even with several Pico64 in the room.
+**Coupling (from 0.5.0, up to 4 Pico64 from CBM2 0.5.3 / C64 Keyboard 0.2.3):** the keyboard remembers
+**up to 4 Pico64** and only connects to those – at any distance, even with other Pico64 in the room.
+With several of them on it takes the strongest signal.
 
-1. **Hold C= + CTRL while switching on** (a new keyboard couples by itself on the first start).
+1. **Hold C= + CTRL while switching on** (a new keyboard couples by itself on the first start). The new
+   Pico64 is **added**, the coupled ones stay; with 4 it replaces the one not used longest.
 2. Hold the keyboard **10–40 cm from the C64** you want (closer with the case closed). The LED flashes
    fast while searching. Only a Pico64 close by is taken, the strongest one wins.
 3. Coupled: the keyboard types e.g. `gekoppelt 3f2a cbm2 v0.5.0 akku 3.92v 80%` on the C64 – the last
    digits of the Pico64's address, firmware and power supply.
 
 This prevents mix-ups but is no lock: the app or other devices can still connect to the Pico64.
+
+**Switching to another C64 (from 0.5.3 / 0.2.3):** **hold C= alone 1.5 s, then + / −** = next / previous
+coupled C64 that is on (+ and − do not reach the C64 then; those switched off are skipped). Press
+another key within the 1.5 s and C= stays a normal C= (e.g. C= + SHIFT for the character set). The
+same combination as on Sven's keyboard (C64 Keyboard Pico 0.2.15). Forget a coupled Pico64: settings
+page "C64 & profiles" or `!cf1` … `!cf4`.
 
 ### USB
 
@@ -235,7 +243,8 @@ Or with a terminal (115200 baud):
 |---|---|
 | `!s`, `!v` | status, voltage |
 | `d` | key log on / off |
-| `!r`, `!c` | search Bluetooth again, forget the Pico64 and couple again |
+| `!r`, `!c` | search Bluetooth again, couple one more Pico64 |
+| `!cn`, `!cp`, `!cf1` … `!cf4` | next / previous coupled C64, forget the Pico64 on that place |
 | `!u`, `!u0` … `!u4` | show, choose the USB output |
 | `!m` | show all macros |
 | `!m1 <text>`, `!m1-` | set macro F1 (`\|` = RETURN), empty it |
