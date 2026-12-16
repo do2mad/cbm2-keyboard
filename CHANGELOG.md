@@ -9,6 +9,7 @@ CBM2 Keyboard. Neueste Version zuerst.
 - **Bis zu 4 Pico64 gekoppelt** (CBM2 0.5.3, C64 Keyboard 0.2.3, nur Pico 2 W): C= + CTRL beim Einschalten koppelt einen weiteren **dazu**, die anderen bleiben (bei 4 wird der am längsten nicht benutzte ersetzt). Sind mehrere an, nimmt die Tastatur den mit dem stärksten Signal. Die bisherige Kopplung bleibt erhalten.
 - **Zu einem anderen C64 wechseln:** C= allein 1,5 s halten, dann + / − = nächster / voriger gekoppelter C64, der an ist. + und − gehen dabei nicht an den C64.
 - Konsole: `!c` koppelt jetzt dazu (statt zu vergessen), neu `!cn`, `!cp`, `!cf1` … `!cf4`. Einstellungsseite: Bereich „C64 & Profile“.
+- Mit zwei Tastaturen und zwei C64 mit Pico64 nebeneinander getestet.
 - RP2040-Varianten: nur neue Versionsnummer.
 
 ### English
@@ -16,6 +17,7 @@ CBM2 Keyboard. Neueste Version zuerst.
 - **Up to 4 coupled Pico64** (CBM2 0.5.3, C64 Keyboard 0.2.3, Pico 2 W only): C= + CTRL while switching on couples one **more**, the others stay (with 4 the one not used longest is replaced). With several on, the keyboard takes the strongest signal. The existing coupling is kept.
 - **Switching to another C64:** hold C= alone 1.5 s, then + / − = next / previous coupled C64 that is on. + and − do not reach the C64 then.
 - Console: `!c` now couples one more (instead of forgetting), new `!cn`, `!cp`, `!cf1` … `!cf4`. Settings page: section "C64 & profiles".
+- Tested with two keyboards and two C64 with a Pico64 side by side.
 - RP2040 variants: new version number only.
 
 ## v0.7.0 – 2026-12-11
@@ -50,13 +52,13 @@ CBM2 Keyboard. Neueste Version zuerst.
 
 - **Koppeln** (CBM2 0.5.0, C64 Keyboard 0.2.0, nur Pico 2 W): Die Tastatur merkt sich einen Pico64 und verbindet sich nur noch mit ihm. C= + CTRL beim Einschalten = vergessen und neu koppeln; gekoppelt wird nur ein Pico64 in 10–40 cm Abstand (stärkstes Signal). Danach tippt die Tastatur „gekoppelt <Adresse> <Version> <Versorgung>“. LED blinkt beim Koppeln schnell.
 - RP2040-Varianten: nur neue Versionsnummer.
-- Übersetzt, noch nicht mit mehreren Pico64 getestet.
+- Übersetzt; mit mehreren Pico64 nebeneinander getestet ab v0.8.0.
 
 ### English
 
 - **Coupling** (CBM2 0.5.0, C64 Keyboard 0.2.0, Pico 2 W only): the keyboard remembers one Pico64 and only connects to it. C= + CTRL while switching on = forget and couple again; only a Pico64 10–40 cm away is taken (strongest signal). Then the keyboard types "gekoppelt <address> <version> <supply>". The LED flashes fast while coupling.
 - RP2040 variants: new version number only.
-- Built, not yet tested with several Pico64.
+- Built; tested with several Pico64 side by side from v0.8.0.
 
 ## v0.5.0 – 2026-11-24
 
