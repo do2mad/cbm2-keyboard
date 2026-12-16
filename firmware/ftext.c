@@ -41,6 +41,7 @@
 
 #define PRESS_MS   70
 #define RELEASE_MS 50
+#define MOD_MS     25                      // modifiers alone before / after the key
 
 // one key press: matrix code (bits 0..5) and the modifiers (bits 8..10)
 #define MOD_SHIFT 0x100
@@ -79,7 +80,8 @@ static uint16_t rec_n;
 
 static int      play_slot = -1;
 static uint16_t play_pos;
-static bool     play_pressed;
+static uint8_t  play_phase;                     // 0 up, 1 modifiers only, 2 key down, 3 modifiers only after
+static uint16_t play_key;
 static absolute_time_t play_next;
 static kb_state_t play_out;
 
@@ -261,7 +263,7 @@ bool ftext_play(int slot) {
     if (play_slot >= 0 || ftext_len(slot) == 0) return false;
     play_slot = slot;
     play_pos = 0;
-    play_pressed = false;
+    play_phase = 0;
     play_next = get_absolute_time();
     memset(&play_out, 0, sizeof(play_out));
     return true;
@@ -269,21 +271,41 @@ bool ftext_play(int slot) {
 
 bool ftext_busy(void) { return play_slot >= 0; }
 
+static void press_mods(kb_state_t *s, uint16_t k) {
+    if (k & MOD_SHIFT) kb_press(s, KB_LSHIFT_COL, KB_LSHIFT_ROW);
+    if (k & MOD_CTRL)  kb_press(s, KB_CTRL_COL, KB_CTRL_ROW);
+    if (k & MOD_CMDR)  kb_press(s, KB_CMDR_COL, KB_CMDR_ROW);
+}
+
+// SHIFT / CTRL / C= go down MOD_MS before the key and up MOD_MS after it, like real typing: pressed
+// in the same moment the C64 (seen on the C64U) sometimes scanned the key without SHIFT - "lo" for "lO"
 void ftext_tick(kb_state_t *out) {
     if (play_slot >= 0 && time_reached(play_next)) {
-        if (play_pressed) {
-            memset(&play_out, 0, sizeof(play_out));
-            play_pressed = false;
+        bool mods = (play_key & (MOD_SHIFT | MOD_CTRL | MOD_CMDR)) != 0;
+        memset(&play_out, 0, sizeof(play_out));
+        if (play_phase == 1) {                                 // modifiers are down: now the key
+            press_mods(&play_out, play_key);
+            kb_press_code(&play_out, (uint8_t)(play_key & 0x3F));
+            play_phase = 2;
+            play_next = make_timeout_time_ms(PRESS_MS);
+        } else if (play_phase == 2 && mods) {                  // key up, modifiers still down
+            press_mods(&play_out, play_key);
+            play_phase = 3;
+            play_next = make_timeout_time_ms(MOD_MS);
+        } else if (play_phase >= 2) {                          // all up
+            play_phase = 0;
             play_next = make_timeout_time_ms(RELEASE_MS);
         } else if (play_pos < st.s.len[play_slot]) {
-            uint16_t k = st.s.keys[play_slot][play_pos++];
-            memset(&play_out, 0, sizeof(play_out));
-            kb_press_code(&play_out, (uint8_t)(k & 0x3F));
-            if (k & MOD_SHIFT) kb_press(&play_out, KB_LSHIFT_COL, KB_LSHIFT_ROW);
-            if (k & MOD_CTRL)  kb_press(&play_out, KB_CTRL_COL, KB_CTRL_ROW);
-            if (k & MOD_CMDR)  kb_press(&play_out, KB_CMDR_COL, KB_CMDR_ROW);
-            play_pressed = true;
-            play_next = make_timeout_time_ms(PRESS_MS);
+            play_key = st.s.keys[play_slot][play_pos++];
+            if (play_key & (MOD_SHIFT | MOD_CTRL | MOD_CMDR)) {
+                press_mods(&play_out, play_key);
+                play_phase = 1;
+                play_next = make_timeout_time_ms(MOD_MS);
+            } else {
+                kb_press_code(&play_out, (uint8_t)(play_key & 0x3F));
+                play_phase = 2;
+                play_next = make_timeout_time_ms(PRESS_MS);
+            }
         } else {
             play_slot = -1;                                // done
             memset(&play_out, 0, sizeof(play_out));
