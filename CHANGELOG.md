@@ -6,21 +6,25 @@ CBM2 Keyboard. Neueste Version zuerst.
 
 ### Deutsch
 
-- **Bis zu 4 Pico64 gekoppelt** (CBM2 0.5.3, C64 Keyboard 0.2.3, nur Pico 2 W): C= + CTRL beim Einschalten koppelt einen weiteren **dazu**, die anderen bleiben (bei 4 wird der am längsten nicht benutzte ersetzt). Sind mehrere an, nimmt die Tastatur den mit dem stärksten Signal. Die bisherige Kopplung bleibt erhalten.
+- **Bis zu 4 Pico64 gekoppelt** (CBM2 0.5.4, C64 Keyboard 0.2.4, nur Pico 2 W): C= + CTRL beim Einschalten koppelt einen weiteren **dazu**, die anderen bleiben (bei 4 wird der am längsten nicht benutzte ersetzt). Sind mehrere an, nimmt die Tastatur den mit dem stärksten Signal. Die bisherige Kopplung bleibt erhalten.
 - **Zu einem anderen C64 wechseln:** C= allein 1,5 s halten, dann + / − = nächster / voriger gekoppelter C64, der an ist. + und − gehen dabei nicht an den C64.
 - Konsole: `!c` koppelt jetzt dazu (statt zu vergessen), neu `!cn`, `!cp`, `!cf1` … `!cf4`. Einstellungsseite: Bereich „C64 & Profile“.
 - **Sicherung auf der Einstellungsseite:** alles, nur F-Tasten oder nur Kernal-Namen als Datei sichern und zurückladen – auch auf ein anderes Gerät, Kernal-Namen in eine wählbare Liste 1–3. Dafür nimmt die Konsole lange Texte stückweise an (`!m<n>+<text>`) und versteht aufgenommene Tasten wie `{CTRL+3}`.
+- **F-Tasten-Sätze:** 3 Sätze Makros, C= allein 1,5 s halten, dann 1 / 2 / 3; jeder gekoppelte C64 und das Kabel merken sich ihren Satz (auch RP2040). Bestätigung wird auf den C64 getippt, z. B. `f-satz 2 turbo ass`. Konsole `!ms`, `!ms<n>`, `!mn<n> <name>`.
+- **SHIFT kommt nicht mehr abhanden:** beim Abspielen geht SHIFT (CTRL, C=) 25 ms vor der Taste runter und danach hoch. Vorher kam am C64U ab und zu „lo“ statt „lO“ oder „2“ statt „\"“ an.
 - Mit zwei Tastaturen und zwei C64 mit Pico64 nebeneinander getestet.
-- RP2040-Varianten: nur neue Versionsnummer.
+- RP2040-Varianten (nur Kabel): F-Tasten-Sätze, Sicherung und SHIFT-Vorlauf wie oben.
 
 ### English
 
-- **Up to 4 coupled Pico64** (CBM2 0.5.3, C64 Keyboard 0.2.3, Pico 2 W only): C= + CTRL while switching on couples one **more**, the others stay (with 4 the one not used longest is replaced). With several on, the keyboard takes the strongest signal. The existing coupling is kept.
+- **Up to 4 coupled Pico64** (CBM2 0.5.4, C64 Keyboard 0.2.4, Pico 2 W only): C= + CTRL while switching on couples one **more**, the others stay (with 4 the one not used longest is replaced). With several on, the keyboard takes the strongest signal. The existing coupling is kept.
 - **Switching to another C64:** hold C= alone 1.5 s, then + / − = next / previous coupled C64 that is on. + and − do not reach the C64 then.
 - Console: `!c` now couples one more (instead of forgetting), new `!cn`, `!cp`, `!cf1` … `!cf4`. Settings page: section "C64 & profiles".
 - **Backup on the settings page:** save everything, only the F keys or only the kernal names as a file and load it back – also onto another device, kernal names into a list 1–3 of your choice. For this the console takes long texts in pieces (`!m<n>+<text>`) and reads recorded keys like `{CTRL+3}`.
+- **F-key sets:** 3 sets of macros, hold C= alone 1.5 s, then 1 / 2 / 3; every coupled C64 and the cable keep their own set (RP2040 too). The confirmation is typed on the C64, e.g. `f-satz 2 turbo ass`. Console `!ms`, `!ms<n>`, `!mn<n> <name>`.
+- **SHIFT no longer gets lost:** when playing, SHIFT (CTRL, C=) goes down 25 ms before the key and up after it. Before, the C64U sometimes got "lo" instead of "lO" or "2" instead of "\"".
 - Tested with two keyboards and two C64 with a Pico64 side by side.
-- RP2040 variants: new version number only.
+- RP2040 variants (cable only): F-key sets, backup and SHIFT lead as above.
 
 ## v0.7.0 – 2026-12-11
 

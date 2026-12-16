@@ -54,7 +54,7 @@ games like Frogger play just like with the original keyboard.
 Without the cable the Pico 2 W connects via Bluetooth to **its** Pico64 (or BT-64 / Blue-64) – no PIN,
 no app. After a minute without success it scans more slowly to save power.
 
-**Coupling (from 0.5.0, up to 4 Pico64 from CBM2 0.5.3 / C64 Keyboard 0.2.3):** the keyboard remembers
+**Coupling (from 0.5.0, up to 4 Pico64 from CBM2 0.5.4 / C64 Keyboard 0.2.4):** the keyboard remembers
 **up to 4 Pico64** and only connects to those – at any distance, even with other Pico64 in the room.
 With several of them on it takes the strongest signal.
 
@@ -67,10 +67,10 @@ With several of them on it takes the strongest signal.
 
 This prevents mix-ups but is no lock: the app or other devices can still connect to the Pico64.
 
-**Switching to another C64 (from 0.5.3 / 0.2.3):** **hold C= alone 1.5 s, then + / −** = next / previous
+**Switching to another C64 (from 0.5.4 / 0.2.4):** **hold C= alone 1.5 s, then + / −** = next / previous
 coupled C64 that is on (+ and − do not reach the C64 then; those switched off are skipped). Press
 another key within the 1.5 s and C= stays a normal C= (e.g. C= + SHIFT for the character set). The
-same combination as on Sven's keyboard (C64 Keyboard Pico 0.2.15). Forget a coupled Pico64: settings
+same combination as on Sven's keyboard (C64 Keyboard Pico 0.2.16). Forget a coupled Pico64: settings
 page "C64 & profiles" or `!cf1` … `!cf4`.
 
 ### USB
@@ -156,6 +156,15 @@ The macros are stored in the keyboard: they work at every C64 and also as USB ke
 and a firmware update keeps them. On a computer they can be typed in and changed at
 [1mhz.de/Pico64/konsole.html](https://1mhz.de/Pico64/konsole.html). F9 and F10 are no longer preset;
 `!m9 load"*",8,1|` and `!m10 run|` bring the old texts back.
+
+When playing, SHIFT (CTRL, C=) goes down 25 ms before the key and up again after it, like typing by hand
+(from 0.5.4 / 0.2.4 – before, the C64U sometimes got "lo" instead of "lO").
+
+**F-key sets (from 0.5.4 / 0.2.4):** there are **3 sets** of macros, e.g. for BASIC, assembler and
+games; the ones you had are set 1. **Hold C= alone 1.5 s, then 1 / 2 / 3** chooses the set – the
+keyboard types e.g. `f-satz 2 turbo ass` on the C64 as confirmation. **Every coupled C64 and the cable
+keep their own set.** Names, choice and backup of all sets: settings page or console (`!ms`, `!ms2`,
+`!mn2 <name>`).
 
 ## Reset and kernal switching on the C64
 
@@ -249,6 +258,7 @@ Or with a terminal (115200 baud):
 | `!m` | show all macros |
 | `!m1 <text>`, `!m1-` | set macro F1 (`\|` = RETURN), empty it |
 | `!mr1`, `!mp1` | record, play macro F1 |
+| `!ms`, `!ms2`, `!mn2 <name>` | show the F-key sets, choose set 2, name set 2 |
 | `!?` | all settings as data lines (for the browser page) |
 
 ## Building the firmware

@@ -66,8 +66,8 @@
 #include "battery.h"
 #include "wire.h"
 
-#define CBM2_VERSION "0.5.4-test2"
-#define C64KB_VERSION "0.2.4-test2"
+#define CBM2_VERSION "0.5.4"
+#define C64KB_VERSION "0.2.4"
 
 #if KB_C64
 // Same PCB and firmware, but an original C64 keyboard on J1 (see c64_scan.c).

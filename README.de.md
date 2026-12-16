@@ -54,7 +54,7 @@ Ist das Kabel gesteckt, ist Bluetooth aus und der Strom kommt vom C64. Die Verz�
 Ohne Kabel verbindet sich der Pico 2 W per Bluetooth mit **seinem** Pico64 (oder BT-64 / Blue-64) –
 ohne PIN und ohne App. Nach einer Minute ohne Erfolg sucht er langsamer, um Strom zu sparen.
 
-**Koppeln (ab 0.5.0, bis zu 4 Pico64 ab CBM2 0.5.3 / C64 Keyboard 0.2.3):** Die Tastatur merkt sich
+**Koppeln (ab 0.5.0, bis zu 4 Pico64 ab CBM2 0.5.4 / C64 Keyboard 0.2.4):** Die Tastatur merkt sich
 **bis zu 4 Pico64** und verbindet sich nur mit ihnen – egal wie weit weg, auch wenn noch andere Pico64
 im Raum sind. Sind mehrere davon an, nimmt sie den mit dem stärksten Signal.
 
@@ -70,10 +70,10 @@ im Raum sind. Sind mehrere davon an, nimmt sie den mit dem stärksten Signal.
 Das schützt vor Verwechslungen, ist aber keine Sperre: Die App oder andere Geräte können sich weiter
 mit dem Pico64 verbinden.
 
-**Zu einem anderen C64 wechseln (ab 0.5.3 / 0.2.3):** **C= allein 1,5 s halten, dann + / −** = nächster /
+**Zu einem anderen C64 wechseln (ab 0.5.4 / 0.2.4):** **C= allein 1,5 s halten, dann + / −** = nächster /
 voriger gekoppelter C64, der gerade an ist (+ und − gehen dabei nicht an den C64; ausgeschaltete werden
 übersprungen). Drückt man vor Ablauf der 1,5 s eine andere Taste, bleibt C= ein normales C= (z. B.
-C= + SHIFT für den Zeichensatz). Gleiche Kombination wie bei Svens Tastatur (C64 Keyboard Pico 0.2.15).
+C= + SHIFT für den Zeichensatz). Gleiche Kombination wie bei Svens Tastatur (C64 Keyboard Pico 0.2.16).
 Gekoppelte Pico64 vergessen: Einstellungsseite „C64 & Profile“ oder `!cf1` … `!cf4`.
 
 ### USB
@@ -158,6 +158,15 @@ Die Makros liegen in der Tastatur: Sie gelten an jedem C64 und auch als USB-Tast
 ein Firmware-Update lässt sie stehen. Am Computer lassen sie sich unter
 [1mhz.de/Pico64/konsole.html](https://1mhz.de/Pico64/konsole.html) eintippen und ändern. F9 und F10 sind
 nicht mehr vorbelegt; die alten Texte kommen mit `!m9 load"*",8,1|` und `!m10 run|` zurück.
+
+Beim Abspielen geht SHIFT (CTRL, C=) 25 ms vor der Taste runter und danach wieder hoch, wie beim Tippen
+von Hand (ab 0.5.4 / 0.2.4 – vorher kam am C64U ab und zu „lo“ statt „lO“ an).
+
+**F-Tasten-Sätze (ab 0.5.4 / 0.2.4):** Es gibt **3 Sätze** Makros, z. B. für BASIC, Assembler und
+Spiele; die bisherigen sind Satz 1. **C= allein 1,5 s halten, dann 1 / 2 / 3** wählt den Satz – die
+Tastatur tippt zur Bestätigung z. B. `f-satz 2 turbo ass` auf den C64. **Jeder gekoppelte C64 und das
+Kabel merken sich ihren Satz.** Namen, Wahl und Sicherung aller Sätze: Einstellungsseite oder Konsole
+(`!ms`, `!ms2`, `!mn2 <name>`).
 
 ## Reset und Kernal-Umschaltung am C64
 
@@ -252,6 +261,7 @@ Oder mit einem Terminal (115200 Baud):
 | `!m` | alle Makros zeigen |
 | `!m1 <text>`, `!m1-` | Makro F1 setzen (`\|` = RETURN), leeren |
 | `!mr1`, `!mp1` | Makro F1 aufnehmen, abspielen |
+| `!ms`, `!ms2`, `!mn2 <name>` | F-Tasten-Sätze zeigen, Satz 2 wählen, Satz 2 benennen |
 | `!?` | alle Einstellungen als Datenzeilen (für die Browser-Seite) |
 
 ## Firmware selbst bauen
