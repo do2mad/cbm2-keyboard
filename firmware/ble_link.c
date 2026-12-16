@@ -9,10 +9,12 @@
 // After a disconnect the search starts again.
 //
 // Coupling ("gekoppelt", no Bluetooth pairing / encryption - only against mix-ups when several
-// Pico64 are in the room): the keyboard remembers ONE Pico64 by its address (flash, BTstack TLV)
-// and then only connects to that one - at any distance.
+// Pico64 are in the room): the keyboard remembers up to PARTNERS Pico64 by their address (flash,
+// BTstack TLV, CBM2 0.5.3 / C64 Keyboard 0.2.3) and only connects to those - at
+// any distance. Several of them in reach: the strongest signal within SELECT_MS wins.
 //   - no Pico64 remembered yet, or C= + CTRL held while switching on (ble_link_init(true)) or
-//     ble_link_pair_new(): search by proximity. For PAIR_WINDOW_MS all adapters with the
+//     ble_link_pair_new(): search by proximity and ADD the one found (a known one keeps its place,
+//     all places taken: the one not used longest is replaced). For PAIR_WINDOW_MS all adapters with the
 //     keyboard service are listed with their mean signal strength; the strongest one at or
 //     above PAIR_RSSI (about 10..40 cm, closer when the C64 is closed) is taken. Nothing that
 //     close: next window, the search goes on.
@@ -42,7 +44,10 @@ static const uint8_t uuid_matrix[16]  = { 0xC6,0x4B,0x00,0x05, 0xB1,0xE6, 0x4A,0
 #define PAIR_RSSI      (-50)          // dBm, mean over the window
 #define PAIR_MIN_SEEN  3              // reports needed in a window
 #define PAIR_MAX       8              // adapters listed per window
-#define TLV_PARTNER    0x50363450u    // 'P64P': address (6) + address type (1)
+#define TLV_PARTNER    0x50363450u    // 'P64P' + place: address (6) + type (1) + last use (4); up to
+                                      // 0.2.14 only 'P64P' with 7 bytes (= place 0, last use 0)
+#define SELECT_MS      800            // several coupled Pico64 in reach: collect, then the strongest
+#define SWITCH_MS      1500           // C= + Prev / Next: collect a little longer, then the next one
 
 typedef enum { L_OFF, L_SCAN, L_CONNECT, L_SERVICE, L_CHARS, L_INFO, L_READY } link_state_t;
 
@@ -67,39 +72,62 @@ static absolute_time_t scan_slow_at;
 static bool scan_slow;
 
 // coupling
-static bool have_partner, pairing, coupled_news;
-static bd_addr_t partner;
-static bd_addr_type_t partner_type;
+typedef struct { bool used; bd_addr_t addr; bd_addr_type_t type; uint32_t seq; int8_t rssi; bool seen; } partner_t;
+static partner_t partners[PARTNERS];
+static bool pairing, coupled_news;
+static int cur = -1;                      // place of the Pico64 connected now / last (-1 = none)
+static bool selecting;
+static int switch_dir, switch_from = -1;  // C= held + "+" / "-" (pswitch.c): -1 / +1, from that place
+static absolute_time_t select_end;
 typedef struct { bd_addr_t addr; bd_addr_type_t type; int32_t sum; uint16_t n; char name[24]; } cand_t;
 static cand_t cand[PAIR_MAX];
 static int n_cand;
 static absolute_time_t window_end;
 
-static void load_partner(void) {
+static int partner_count(void) {
+    int n = 0;
+    for (int i = 0; i < PARTNERS; i++) n += partners[i].used;
+    return n;
+}
+
+static int partner_find(const bd_addr_t a) {
+    for (int i = 0; i < PARTNERS; i++) if (partners[i].used && bd_addr_cmp(partners[i].addr, a) == 0) return i;
+    return -1;
+}
+
+static void load_partners(void) {
     const btstack_tlv_t *tlv; void *ctx;
     btstack_tlv_get_instance(&tlv, &ctx);
-    uint8_t buf[7];
-    have_partner = tlv && tlv->get_tag(ctx, TLV_PARTNER, buf, sizeof(buf)) == (int)sizeof(buf);
-    if (have_partner) {
-        memcpy(partner, buf, 6);
-        partner_type = (bd_addr_type_t)buf[6];
+    memset(partners, 0, sizeof(partners));
+    if (!tlv) return;
+    for (int i = 0; i < PARTNERS; i++) {
+        uint8_t buf[11] = {0};
+        if (tlv->get_tag(ctx, TLV_PARTNER + (uint32_t)i, buf, sizeof(buf)) < 7) continue;
+        partners[i].used = true;
+        memcpy(partners[i].addr, buf, 6);
+        partners[i].type = (bd_addr_type_t)buf[6];
+        memcpy(&partners[i].seq, &buf[7], 4);
     }
+    int best = -1;                                 // the one used last
+    for (int i = 0; i < PARTNERS; i++)
+        if (partners[i].used && (best < 0 || partners[i].seq > partners[best].seq)) best = i;
+    cur = best;
 }
 
-static void store_partner(void) {
+static void store_partner(int i) {
     const btstack_tlv_t *tlv; void *ctx;
     btstack_tlv_get_instance(&tlv, &ctx);
-    uint8_t buf[7];
-    memcpy(buf, partner, 6);
-    buf[6] = (uint8_t)partner_type;
-    if (tlv) tlv->store_tag(ctx, TLV_PARTNER, buf, sizeof(buf));
+    uint8_t buf[11];
+    memcpy(buf, partners[i].addr, 6);
+    buf[6] = (uint8_t)partners[i].type;
+    memcpy(&buf[7], &partners[i].seq, 4);
+    if (tlv) tlv->store_tag(ctx, TLV_PARTNER + (uint32_t)i, buf, sizeof(buf));
 }
 
-static void forget_partner(void) {
-    const btstack_tlv_t *tlv; void *ctx;
-    btstack_tlv_get_instance(&tlv, &ctx);
-    if (tlv) tlv->delete_tag(ctx, TLV_PARTNER);
-    have_partner = false;
+static void mark_used(int i) {               // i is the newest now
+    uint32_t m = 0;
+    for (int k = 0; k < PARTNERS; k++) if (partners[k].used && partners[k].seq > m) m = partners[k].seq;
+    if (partners[i].seq != m || m == 0) { partners[i].seq = m + 1; store_partner(i); }
 }
 
 static void new_window(void) {
@@ -123,8 +151,10 @@ static void start_scan(void) {
     if (pairing) {
         new_window();
         printf("coupling: searching for a Pico64 close by (10..40 cm) ...\n");
-    } else if (have_partner) {
-        printf("searching for the coupled Pico64 (%s) ...\n", bd_addr_to_str(partner));
+    } else {
+        selecting = false;
+        for (int i = 0; i < PARTNERS; i++) partners[i].seen = false;
+        printf("searching for the coupled Pico64 (%d) ...\n", partner_count());
     }
 }
 
@@ -147,15 +177,33 @@ static void on_ready(void) {
     printf("connected to %s (%s) - %s\n", peer_name[0] ? peer_name : "?", bd_addr_to_str(peer),
            matrix ? "full matrix" : "single key (BT-64 protocol)");
     dirty = true;                               // send the current state
+    int i = partner_find(peer);
     if (pairing) {
-        memcpy(partner, peer, 6);
-        partner_type = peer_type;
-        have_partner = true;
+        if (i < 0) for (int k = 0; k < PARTNERS && i < 0; k++) if (!partners[k].used) i = k;   // free place
+        if (i < 0) {                                       // all taken: the one not used longest
+            i = 0;
+            for (int k = 1; k < PARTNERS; k++) if (partners[k].seq < partners[i].seq) i = k;
+            printf("coupling: place %d (%s) replaced\n", i + 1, bd_addr_to_str(partners[i].addr));
+        }
+        memcpy(partners[i].addr, peer, 6);
+        partners[i].type = peer_type;
+        partners[i].used = true;
+        partners[i].seq = 0;
         pairing = false;
-        store_partner();
         coupled_news = true;
-        printf("coupled with %s - from now on only this one\n", bd_addr_to_str(partner));
+        printf("coupled with %s - place %d\n", bd_addr_to_str(peer), i + 1);
     }
+    if (i >= 0) { cur = i; mark_used(i); }
+}
+
+static void connect_to(const bd_addr_t addr, bd_addr_type_t type) {
+    memcpy(peer, addr, 6);
+    peer_type = type;
+    state = L_CONNECT;
+    connect_deadline = make_timeout_time_ms(5000);
+    gap_stop_scan();
+    printf("found %s (%s), connecting\n", peer_name[0] ? peer_name : "?", bd_addr_to_str(peer));
+    gap_connect(peer, peer_type);
 }
 
 static void gatt_handler(uint8_t type, uint16_t channel, uint8_t *packet, uint16_t size) {
@@ -237,15 +285,17 @@ static void hci_handler(uint8_t type, uint16_t channel, uint8_t *packet, uint16_
             cand[i].n++;
             break;
         }
-        if (have_partner && bd_addr_cmp(addr, partner) != 0) break;   // not ours
-        memcpy(peer, addr, 6);
-        peer_type = type;
+        int pi = partner_find(addr);
+        if (pi < 0) break;                                  // not ours
+        if (partner_count() > 1) {                          // several coupled: collect, then the strongest
+            partners[pi].rssi = (int8_t)gap_event_advertising_report_get_rssi(packet);
+            partners[pi].type = type;
+            partners[pi].seen = true;
+            if (!selecting) { selecting = true; select_end = make_timeout_time_ms(switch_dir ? SWITCH_MS : SELECT_MS); }
+            break;
+        }
         get_name(adv, len);
-        state = L_CONNECT;
-        connect_deadline = make_timeout_time_ms(5000);
-        gap_stop_scan();
-        printf("found %s (%s), connecting\n", peer_name[0] ? peer_name : "?", bd_addr_to_str(peer));
-        gap_connect(peer, peer_type);
+        connect_to(addr, type);
         break;
     }
     case HCI_EVENT_META_GAP:
@@ -271,12 +321,9 @@ static void hci_handler(uint8_t type, uint16_t channel, uint8_t *packet, uint16_
 }
 
 void ble_link_init(bool pair_new) {
-    load_partner();
-    if (pair_new && have_partner) {
-        forget_partner();
-        printf("C= + CTRL held: coupled Pico64 forgotten\n");
-    }
-    pairing = !have_partner;
+    load_partners();
+    if (pair_new && partner_count()) printf("C= + CTRL held: coupling one more Pico64 (%d known)\n", partner_count());
+    pairing = pair_new || !partner_count();
     l2cap_init();
     sm_init();
     sm_set_io_capabilities(IO_CAPABILITY_NO_INPUT_NO_OUTPUT);
@@ -298,11 +345,33 @@ bool ble_link_take_coupled(void) {
     return n;
 }
 
-const char *ble_link_partner_short(void) {
-    static char buf[8];
-    if (!have_partner) return "";
-    snprintf(buf, sizeof(buf), "%02x%02x", partner[4], partner[5]);
-    return buf;
+const char *ble_link_partner_short(void) { return ble_link_place_short(cur); }
+
+const char *ble_link_place_short(int i) {
+    static char buf[2][8];
+    static int b;
+    if (i < 0 || i >= PARTNERS || !partners[i].used) return "";
+    b ^= 1;
+    snprintf(buf[b], sizeof(buf[b]), "%02x%02x", partners[i].addr[4], partners[i].addr[5]);
+    return buf[b];
+}
+
+int ble_link_place(void) { return state == L_READY ? cur : -1; }
+int ble_link_last_place(void) { return cur; }
+
+void ble_link_forget(int i) {
+    if (i < 0 || i >= PARTNERS || !partners[i].used) return;
+    const btstack_tlv_t *tlv; void *ctx;
+    btstack_tlv_get_instance(&tlv, &ctx);
+    if (tlv) tlv->delete_tag(ctx, TLV_PARTNER + (uint32_t)i);
+    printf("coupled Pico64 %d (%s) forgotten\n", i + 1, bd_addr_to_str(partners[i].addr));
+    partners[i].used = false;
+    bool was = i == cur;
+    if (was) {
+        cur = -1;
+        if (!partner_count()) pairing = true;
+        ble_link_reconnect();                       // connected to it: search the others
+    }
 }
 
 void ble_link_send(const kb_state_t *s) {
@@ -356,6 +425,28 @@ static void pair_choose(void) {
 
 void ble_link_tick(void) {
     if (state == L_SCAN && pairing && time_reached(window_end)) { pair_choose(); return; }
+    if (state == L_SCAN && !pairing && selecting && time_reached(select_end)) {
+        int best = -1;
+        for (int i = 0; i < PARTNERS; i++)
+            if (partners[i].used && partners[i].seen && (best < 0 || partners[i].rssi > partners[best].rssi)) best = i;
+        if (switch_dir && switch_from >= 0) {             // the next one in reach after the old place
+            for (int n = 1; n < PARTNERS; n++) {
+                int i = (switch_from + switch_dir * n + PARTNERS) % PARTNERS;
+                if (partners[i].used && partners[i].seen) { best = i; break; }
+            }
+            if (best >= 0 && best != switch_from) printf("C= + Prev / Next: place %d -> %d\n", switch_from + 1, best + 1);
+            else printf("C= + Prev / Next: no other coupled Pico64 in reach\n");
+            if (best < 0 && partners[switch_from].seen) best = switch_from;
+            switch_dir = 0;
+        }
+        selecting = false;
+        if (best >= 0) {
+            printf("coupled Pico64 in reach: strongest place %d (%d dBm)\n", best + 1, partners[best].rssi);
+            peer_name[0] = 0;
+            connect_to(partners[best].addr, partners[best].type);
+            return;
+        }
+    }
     if (state == L_SCAN && !pairing && !scan_slow && time_reached(scan_slow_at)) {
         // nothing found for a minute: keep searching, but only 10 % of the time (battery)
         scan_slow = true;
@@ -380,9 +471,10 @@ void ble_link_status(void) {
     printf("Bluetooth: %s", (!enabled && state == L_OFF) ? "off (cable to the Pico64)" : names[state]);
     if (state >= L_CONNECT) printf(" - %s (%s)", peer_name[0] ? peer_name : "?", bd_addr_to_str(peer));
     if (pairing) printf(", coupling (hold close to the C64)");
-    else if (have_partner) printf(", coupled with %s", bd_addr_to_str(partner));
     if (state == L_READY) printf(", %s", (h_matrix && (caps & 1)) ? "full matrix" : "single key");
     printf("\n");
+    for (int i = 0; i < PARTNERS; i++)
+        if (partners[i].used) printf("  coupled %d: %s%s\n", i + 1, bd_addr_to_str(partners[i].addr), i == cur ? " (current)" : "");
 }
 
 void ble_link_enable(bool on) {
@@ -400,15 +492,28 @@ void ble_link_enable(bool on) {
 }
 
 void ble_link_pair_new(void) {
-    forget_partner();
     pairing = true;
-    printf("coupling: forgotten, searching close by\n");
+    printf("coupling: searching close by (one more Pico64)\n");
     if (!enabled) return;                       // cable: starts when unplugged
     if (con != HCI_CON_HANDLE_INVALID) gap_disconnect(con);   // DISCONNECTION_COMPLETE starts the scan
     else if (state == L_CONNECT) { gap_connect_cancel(); start_scan(); }
     else if (state == L_SCAN) { gap_stop_scan(); start_scan(); }
     else if (hci_up) start_scan();
 }
+
+bool ble_link_switch(int dir) {
+    if (!enabled || pairing || partner_count() < 2) return false;
+    switch_dir = dir < 0 ? -1 : 1;
+    switch_from = cur;
+    printf("C= + %s: searching the other coupled Pico64 ...\n", dir < 0 ? "Prev" : "Next");
+    if (con != HCI_CON_HANDLE_INVALID) gap_disconnect(con);   // DISCONNECTION_COMPLETE starts the scan
+    else if (state == L_CONNECT) { gap_connect_cancel(); start_scan(); }
+    else if (state == L_SCAN) { gap_stop_scan(); start_scan(); }
+    else if (hci_up) start_scan();
+    return true;
+}
+
+int ble_link_count(void) { return partner_count(); }
 
 void ble_link_reconnect(void) {
     if (!enabled || state == L_SCAN) return;

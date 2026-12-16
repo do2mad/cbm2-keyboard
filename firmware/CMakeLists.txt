@@ -53,7 +53,7 @@ target_link_libraries(cbm2_keyboard
 # Any other board, e.g. cmake -DPICO_BOARD=pico .. for RP2040 boards like the
 # YD-RP2040: no radio - cable to the Pico64 + USB only.
 if(PICO_CYW43_SUPPORTED)
-    target_sources(cbm2_keyboard PRIVATE ble_link.c)
+    target_sources(cbm2_keyboard PRIVATE ble_link.c pswitch.c)
     target_compile_definitions(cbm2_keyboard PRIVATE CBM2_BT=1)
     target_link_libraries(cbm2_keyboard
         pico_btstack_ble
