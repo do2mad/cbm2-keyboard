@@ -44,7 +44,7 @@ void ftext_tick(kb_state_t *out);                   // every scan while busy: th
 
 bool ftext_clear(int slot);                         // and store
 /** Console: set a slot from text (macro.c characters, | = RETURN), and store. */
-int  ftext_set_text(int slot, const char *text);
+int  ftext_set_text(int slot, const char *text, bool append);   // text as ftext_print_text writes it
 void ftext_print(int slot);                         // console: the slot as text
 void ftext_print_text(int slot);                    // only the text (| = RETURN, {..} = other keys)
 

@@ -260,12 +260,34 @@ bool ftext_clear(int slot) {
     return save();
 }
 
-int ftext_set_text(int slot, const char *text) {
+// {SHIFT+CTRL+C=+NAME} as ftext_print_text writes recorded keys (0.2.15 / 0.5.3: backup in the web console)
+static bool brace_key(const char **pp, uint16_t *out) {
+    const char *p = *pp + 1, *end = strchr(p, '}');
+    if (!end) return false;
+    uint16_t m = 0;
+    for (;;) {
+        if (!strncmp(p, "SHIFT+", 6))                   { m |= MOD_SHIFT; p += 6; }
+        else if (!strncmp(p, "CTRL+", 5))               { m |= MOD_CTRL;  p += 5; }
+        else if (!strncmp(p, "C=+", 3) && p + 3 < end)  { m |= MOD_CMDR;  p += 3; }
+        else break;
+    }
+    size_t len = (size_t)(end - p);
+    for (uint8_t code = 0; code < 64; code++) {
+        const char *nm = c64_key_name(code);
+        if (strlen(nm) == len && !strncmp(nm, p, len)) { *out = (uint16_t)(code | m); *pp = end; return true; }
+    }
+    return false;
+}
+
+// append = add to the slot (long texts come in pieces: console !m<n>+<text>)
+int ftext_set_text(int slot, const char *text, bool append) {
     if (slot < 0 || slot >= FTEXT_SLOTS || slot == play_slot) return -1;
-    uint16_t n = 0;
+    uint16_t n = append ? st.s.len[slot] : 0;
     for (const char *p = text; *p && n < FTEXT_MAX; p++) {
         uint8_t code;
         bool shift;
+        uint16_t k;
+        if (*p == '{' && brace_key(&p, &k)) { st.s.keys[slot][n++] = k; continue; }
         if (*p == '|') { code = C_RETURN; shift = false; }
         else if (!macro_char_key(*p, &code, &shift)) continue;
         st.s.keys[slot][n++] = (uint16_t)(code | (shift ? MOD_SHIFT : 0));

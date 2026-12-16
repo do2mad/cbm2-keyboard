@@ -9,6 +9,7 @@ CBM2 Keyboard. Neueste Version zuerst.
 - **Bis zu 4 Pico64 gekoppelt** (CBM2 0.5.3, C64 Keyboard 0.2.3, nur Pico 2 W): C= + CTRL beim Einschalten koppelt einen weiteren **dazu**, die anderen bleiben (bei 4 wird der am längsten nicht benutzte ersetzt). Sind mehrere an, nimmt die Tastatur den mit dem stärksten Signal. Die bisherige Kopplung bleibt erhalten.
 - **Zu einem anderen C64 wechseln:** C= allein 1,5 s halten, dann + / − = nächster / voriger gekoppelter C64, der an ist. + und − gehen dabei nicht an den C64.
 - Konsole: `!c` koppelt jetzt dazu (statt zu vergessen), neu `!cn`, `!cp`, `!cf1` … `!cf4`. Einstellungsseite: Bereich „C64 & Profile“.
+- **Sicherung auf der Einstellungsseite:** alles, nur F-Tasten oder nur Kernal-Namen als Datei sichern und zurückladen – auch auf ein anderes Gerät, Kernal-Namen in eine wählbare Liste 1–3. Dafür nimmt die Konsole lange Texte stückweise an (`!m<n>+<text>`) und versteht aufgenommene Tasten wie `{CTRL+3}`.
 - Mit zwei Tastaturen und zwei C64 mit Pico64 nebeneinander getestet.
 - RP2040-Varianten: nur neue Versionsnummer.
 
@@ -17,6 +18,7 @@ CBM2 Keyboard. Neueste Version zuerst.
 - **Up to 4 coupled Pico64** (CBM2 0.5.3, C64 Keyboard 0.2.3, Pico 2 W only): C= + CTRL while switching on couples one **more**, the others stay (with 4 the one not used longest is replaced). With several on, the keyboard takes the strongest signal. The existing coupling is kept.
 - **Switching to another C64:** hold C= alone 1.5 s, then + / − = next / previous coupled C64 that is on. + and − do not reach the C64 then.
 - Console: `!c` now couples one more (instead of forgetting), new `!cn`, `!cp`, `!cf1` … `!cf4`. Settings page: section "C64 & profiles".
+- **Backup on the settings page:** save everything, only the F keys or only the kernal names as a file and load it back – also onto another device, kernal names into a list 1–3 of your choice. For this the console takes long texts in pieces (`!m<n>+<text>`) and reads recorded keys like `{CTRL+3}`.
 - Tested with two keyboards and two C64 with a Pico64 side by side.
 - RP2040 variants: new version number only.
 
