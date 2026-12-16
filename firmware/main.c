@@ -66,8 +66,8 @@
 #include "battery.h"
 #include "wire.h"
 
-#define CBM2_VERSION "0.5.3"
-#define C64KB_VERSION "0.2.3"
+#define CBM2_VERSION "0.5.4-test1"
+#define C64KB_VERSION "0.2.4-test1"
 
 #if KB_C64
 // Same PCB and firmware, but an original C64 keyboard on J1 (see c64_scan.c).
@@ -241,6 +241,20 @@ static void ftext_command(const char *a) {
                "!mr<n> records on the keyboard (end: CTRL + F-key), !mp<n> plays it\n");
         return;
     }
+    if (*a == 's' || *a == 'S' || *a == 'n' || *a == 'N') {     // F-key sets (0.5.4 / 0.2.4)
+        bool name = *a == 'n' || *a == 'N';
+        a++;
+        int set = (*a >= '1' && *a <= '0' + FTEXT_SETS) ? *a++ - '1' : -1;
+        if (name && set >= 0) {
+            if (*a == ' ') a++;
+            ftext_name_set(set, a);
+            printf(ftext_save_names() ? "F-key set %d name: %s\n" : "F-key set %d: flash error\n", set + 1, ftext_set_name(set));
+        } else if (set >= 0 && !ftext_select_set(set)) printf("F-key set: busy (recording / playing)\n");
+        for (int i = 0; i < FTEXT_SETS; i++)
+            printf("%sF-key set %d %s\n", i == ftext_set() ? "* " : "  ", i + 1, ftext_set_name(i));
+        printf("!ms<1..%d> chooses the set (for this C64), !mn<n> <name> names it\n", FTEXT_SETS);
+        return;
+    }
     char op = 0;
     if (*a == 'r' || *a == 'R' || *a == 'p' || *a == 'P') op = (char)tolower((unsigned char)*a++);
     int f = 0;
@@ -277,6 +291,16 @@ static void web_dump(void) {
         printf("#ftx %d ", f);
         ftext_print_text(fkey_slot(f));
         printf("\n");
+    }
+    // F-key sets (0.5.4 / 0.2.4): #fset <set in use 1..3>, #fsname <set> <name>, #fsx <set> <F-key> <text>
+    printf("#fset %d\n", ftext_set() + 1);
+    for (int set = 0; set < FTEXT_SETS; set++) {
+        printf("#fsname %d %s\n", set + 1, ftext_set_name(set));
+        for (int f = 1; f <= FTEXT_SLOTS; f++) {
+            printf("#fsx %d %d ", set + 1, f);
+            ftext_print_set_text(set, fkey_slot(f));
+            printf("\n");
+        }
     }
     printf("#end\n");
 }
@@ -381,15 +405,29 @@ static void tick_body(void) {
         c64_map(cbm_keys(), &s);
 #endif
         makro_tick(&s);
-#if CBM2_BT
-        // C= held 1.5 s, then + / - : next / previous coupled Pico64 (pswitch.c)
+        // the F-key set of the C64 we are connected to, the cable has its own (0.5.4 / 0.2.4)
+        int place = wire ? FTEXT_PLACES - 1 : ble_link_place();
+        if (place < 0) place = ble_link_last_place();
+        if (place >= 0) ftext_use_place(place);
+        // C= held 1.5 s, then + / - : next / previous coupled Pico64, 1 / 2 / 3: F-key set (pswitch.c)
         if (!macro_busy() && !ftext_busy() && ftext_recording() < 0) {
             int ps = pswitch_filter(&s);
+#if CBM2_BT
             if (ps == PS_NEXT || ps == PS_PREV) {
                 bool ok = ble_link_switch(ps == PS_NEXT ? 1 : -1);
                 printf("C= + %c: %s\n", ps == PS_NEXT ? '+' : '-', ok ? "switching the Pico64" : "only one Pico64 coupled / cable");
             }
+#endif
+            if (ps >= PS_SET1 && ps <= PS_SET3 && ftext_select_set(ps - PS_SET1)) {
+                // typed on the C64 as confirmation, e.g. "f-satz 2 basic" (SHIFT + RETURN: no SYNTAX ERROR)
+                static char msg[40];
+                int set = ps - PS_SET1;
+                snprintf(msg, sizeof(msg), "f-satz %d %s\n", set + 1, ftext_set_name(set));
+                printf("C= + %d: F-key set %d\n", set + 1, set + 1);
+                macro_start(msg);
+            }
         }
+#if CBM2_BT
         // newly coupled: type "gekoppelt <address> <version> <supply>" on that C64 (after 0.8 s)
         static bool coupled_msg;
         static absolute_time_t coupled_at;
